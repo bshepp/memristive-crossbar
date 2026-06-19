@@ -72,7 +72,7 @@ def apply_drift(g, cfg):
 
 _VTEAM_DEFAULT = dict(
     w_on=0.0, w_off=3.0,          # internal state bounds (nm)
-    g_on=1.0e-1, g_off=1.0e1,     # conductance at w_on / w_off (matches DeviceConfig g_max/g_min)
+    g_on=1.0e-1, g_off=1.0e1,     # conductance at w_on (low state = g_min) / w_off (high state = g_max); potentiation raises w, raising g
     v_on=-0.8, v_off=0.6,         # threshold voltages (V): below v_on depress, above v_off potentiate
     k_on=-4.0, k_off=1.0,         # rate constants
     alpha_on=3.0, alpha_off=3.0,  # nonlinearity exponents
