@@ -1230,4 +1230,27 @@ representability + SGD learnability ceilings → Task 5; §6 noise floor → `ev
 `run_experiment(...) -> {...,"verdict","audit"}` are used consistently across Tasks 3–9. `DeviceConfig`
 field names match between `memristor.py` and its tests. Audit dict keys (`error_site`, `increment_site`,
 `rule`) match between `manhattan_step`, `train`, and the tests.
+
+---
+
+## Errata (post-execution, 2026-06-19)
+
+Two code listings in this plan were buggy; the shipped code was corrected during implementation. Use the
+shipped modules as truth, and apply these corrections if regenerating:
+
+1. **Task 7 `_VTEAM_DEFAULT`** showed `g_on=1.0e1, g_off=1.0e-1` (inverted), which makes potentiation
+   *decrease* conductance and fails the monotonicity test. Correct values (shipped in `memristor.py`):
+   `g_on=1.0e-1, g_off=1.0e1` (so potentiation, which raises the state `w`, raises `g`; matches
+   `DeviceConfig` `[g_min, g_max]`).
+
+2. **Task 8 smoke test** (`test_xor_smoke_separation_becomes_positive`, XOR with the 3rd bit fixed at 0) is
+   mathematically impossible: the even-`phi` differential network is an odd function `V_out(−x)=−V_out(x)`,
+   so a class containing a negation pair (e.g. `[1,1,0]` and `[−1,−1,0]`) forces two-sided `separation ≤ 0`.
+   The shipped test (`test_smoke_learns_a_separable_symmetry_compatible_task`) uses `y = x1` over the 8
+   `±1` patterns (negation-antisymmetric, linearly separable). Any future smoke for this architecture must
+   use a negation-antisymmetric task.
+
+3. **Verdict #1 (Task 9)** = PASS (SNR 24.5). Note the DE "ceiling" in `manhattan_parity3.json` is
+   under-converged (below the in-situ result) and is only a loose lower bound; representability is
+   established by the in-situ rule itself. See `docs/superpowers/findings/2026-06-18-stage2-manhattan-findings.md`.
 </content>

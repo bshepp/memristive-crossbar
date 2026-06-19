@@ -322,5 +322,32 @@ The implementation plan sequences these; each ends in a verdict or a reusable ar
 - Scellier & Bengio, *Equilibrium Propagation*, Front. Comput. Neurosci. 2017.
 - Upstream context: `self-assembly/docs/superpowers/specs/2026-06-18-phase2b-stage2a-findings.md` (the
   differential-rescue cusp) and `self-assembly/device_ablation.py` (the non-ideality-budget idiom).
+
+---
+
+## 12. Errata (post-implementation, 2026-06-19 — Stages 0–2)
+
+Two design assumptions in this spec were found wrong during implementation and corrected in code. They are
+recorded here so Stages 3–4 inherit the corrections (see also
+`docs/superpowers/findings/2026-06-18-stage2-manhattan-findings.md`).
+
+1. **The warm-up smoke task in §7 (XOR / parity-2) is incompatible with this architecture.** The even
+   read-nonlinearity makes the differential network an **odd function** of the input (`V_out(−x) =
+   −V_out(x)`), so two-sided `separation > 0` is only achievable when the two classes are **negation-images**
+   of each other. Parity-3 satisfies this; XOR-with-a-fixed-bit does not (it puts a negation pair in one
+   class, forcing `separation ≤ 0`). The implemented smoke uses `y = x1` (negation-antisymmetric, linearly
+   separable). **For Stage 4, the §5.2/§9 "converges on XOR (smoke)" must likewise use a
+   negation-antisymmetric task, not XOR-with-a-fixed-bit.**
+
+2. **The VTEAM realism-anchor conductance endpoints must give potentiation → higher conductance.** The
+   compact model maps state `w` (raised by potentiation) to conductance `g`; the endpoints must satisfy
+   `g(w_off) > g(w_on)` (i.e. `g_on = g_min`, `g_off = g_max`). `memristor.py` is correct; any code listing
+   that shows `g_on = g_max, g_off = g_min` is inverted and would make potentiation *decrease* conductance.
+
+3. **DE representability ceiling caveat.** Offline `differential_evolution` under-converges on the ~10·H
+   parameter space (it returned a "ceiling" below the in-situ result, which is logically impossible for a
+   true ceiling). Representability is instead established directly by the in-situ rule finding a separating
+   configuration. Stage 3 should compute the ceiling with a Jacobian-based gradient polish (`fit_polish`),
+   not by increasing DE budget.
 </content>
 </invoke>
