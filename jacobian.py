@@ -25,14 +25,15 @@ def output_jacobian(topo, params, X, phi, dphi, V_drive):
     Jff = Jd[:, fidx[:, None], fidx[None, :]]            # (P, nf, nf)
 
     nf = len(fidx)
-    dRdw = np.zeros((P, nf, topo.n_params))              # +dR_f/dw_j (current sensitivity); negated below
+    dRdw = np.zeros((P, nf, topo.n_params))              # holds +dR_f/dw_j (current sensitivity); negated at the solve below
     for (a, b, idx) in topo.param_edges:
         u = V[:, a] - V[:, b]
         s = np.asarray(phi(u), float) * u                # d(current_ab)/d w = phi(u)*u
         if a in pos:
-            dRdw[:, pos[a], idx] += s
+            dRdw[:, pos[a], idx] += s              # R_a increases with w (current out of a)
         if b in pos:
             dRdw[:, pos[b], idx] -= s
+    # dV_f/dw = -Jff^{-1} (dR_f/dw); we stored +current sensitivity = +(dR/dw) at node a, so solve with -.
     dVf = np.linalg.solve(Jff, -dRdw)                    # (P, nf, n_params)
 
     sel = np.zeros(nf)
