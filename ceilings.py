@@ -6,9 +6,10 @@
   gradient achieves). Adapted from self-assembly/eqprop_core.train_backprop. Crossbar-independent.
 See docs/superpowers/specs/2026-06-18-memristive-crossbar-design.md."""
 import numpy as np
-from scipy.optimize import differential_evolution
+from scipy.optimize import differential_evolution, minimize
 
 from crossbar import forward
+from jacobian import output_jacobian
 from task import separation
 
 
@@ -57,3 +58,27 @@ def sgd_ceiling(X, y, n_hid=8, seeds=range(20), epochs=4000, lr=0.5):
         preds = np.array([sig(W2 @ np.tanh(W1 @ x + b1) + b2) for x in X])
         solved.append(float(np.mean((preds > 0.5) == (t > 0.5)) == 1.0))
     return {"frac_solved": float(np.mean(solved)), "n_seeds": len(solved)}
+
+
+def jacobian_ceiling(topo, X, y, w_lo, w_hi, phi, dphi, V_drive, seeds=range(4), target=0.3, maxiter=300):
+    """Representability ceiling = the idealized continuous-gradient optimum of the SAME objective the
+    Manhattan rule descends, E = 1/2||out - y*target||^2, via L-BFGS-B with the analytic output Jacobian.
+    Returns the best separation over seeds. Replaces the under-converging DE ceiling for the verdict."""
+    yv = np.asarray(y, float) * target
+    bounds = [(w_lo, w_hi)] * topo.n_params
+
+    def fun_and_grad(g):
+        out = forward(topo, g, X, phi, dphi, V_drive)
+        err = out - yv
+        return 0.5 * float(err @ err), err @ output_jacobian(topo, g, X, phi, dphi, V_drive)
+
+    best = None
+    for s in seeds:
+        rng = np.random.default_rng(int(s))
+        g0 = rng.uniform(w_lo, w_hi, topo.n_params)
+        r = minimize(fun_and_grad, g0, jac=True, method="L-BFGS-B", bounds=bounds,
+                     options={"maxiter": maxiter})
+        sep = separation(forward(topo, r.x, X, phi, dphi, V_drive), y)
+        if best is None or sep > best["separation"]:
+            best = {"separation": float(sep), "params": np.asarray(r.x)}
+    return best
