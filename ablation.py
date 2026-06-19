@@ -15,6 +15,20 @@ from task import parity3_data
 _GATES = ("nonlin", "asym", "n_levels", "sigma_write", "sigma_read", "drift")
 _ONOFF_FLOOR = 1.1                                  # min g_max/g_min so the device-model span stays > 0
 
+_DEFAULT_SWEEPS = {
+    "nonlin": [0.0, 1.0, 2.0, 4.0, 8.0],
+    "asym": [1.0, 0.7, 0.5, 0.3, 0.1],
+    "n_levels": [0, 64, 32, 16, 8, 4],
+    "sigma_write": [0.0, 0.02, 0.05, 0.1, 0.2, 0.4],
+    "sigma_read": [0.0, 0.01, 0.02, 0.05, 0.1, 0.2],
+    "drift": [0.0, 0.001, 0.005, 0.01, 0.05, 0.1],
+    "onoff": [100.0, 50.0, 20.0, 10.0, 5.0, 2.0, 1.1],
+    "a": [0.4, 0.2, 0.1, 0.05, 0.0],
+}
+# initial guess near the expected knees; retune after the first run so the row is not all-PASS (spec 4.2)
+_DEFAULT_HARD = DeviceConfig(nonlin=6.0, asym=0.2, n_levels=8, sigma_write=0.2, sigma_read=0.1, drift=0.02)
+_IONIC_PATH = r"F:\science-projects\self-assembly\device_ablation.json"
+
 
 def apply_axis(axis, value, base_cfg, a_base=0.4):
     """Return (cfg, phi, dphi) for one axis set to `value`. Device-gate axes replace that field; the
@@ -80,3 +94,60 @@ def load_ionic(path):
             return json.load(f)
     except (FileNotFoundError, OSError, ValueError):
         return None
+
+
+def run_ablation(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), hard_cfg=None,
+                 sweep_specs=None, a_values=None, ceiling_seeds=range(4), ionic_path=_IONIC_PATH):
+    """Stage-3 Verdict #2 harness. Outcome recorded, not asserted."""
+    from ceilings import jacobian_ceiling                       # local import: heavy SciPy path
+    cfg = DeviceConfig()
+    hard_cfg = _DEFAULT_HARD if hard_cfg is None else hard_cfg
+    sweep_specs = _DEFAULT_SWEEPS if sweep_specs is None else sweep_specs
+    a_values = _DEFAULT_SWEEPS["a"] if a_values is None else a_values
+    X, y = parity3_data()
+    topo = build_full_diff(H)
+    topo_t = build_tiled_periphery(H)
+    phi, dphi = make_read_nonlinearity(a)
+    seeds = list(seeds)
+
+    sweeps = {ax: sweep_axis(ax, vals, cfg, topo, X, y, V_drive, n_epochs, seeds, a_base=a)
+              for ax, vals in sweep_specs.items()}
+    subtractive = subtractive_table(hard_cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds)
+    pvn = phi_vs_neuron(topo, topo_t, X, y, cfg, V_drive, a_values, n_epochs, seeds)
+    ceil = jacobian_ceiling(topo, X, y, cfg.g_min, cfg.g_max, phi, dphi, V_drive, seeds=ceiling_seeds)
+    ionic = load_ionic(ionic_path)
+    audit = {"rule": "manhattan_sign", "error_site": "off_array_cpu", "increment_site": "physical_pulse"}
+    return {"H": H, "a": a, "n_epochs": n_epochs, "n_seeds": len(seeds),
+            "hard_cfg": dataclasses.asdict(hard_cfg), "sweeps": sweeps, "subtractive": subtractive,
+            "phi_vs_neuron": pvn, "ceiling": ceil["separation"], "ceiling_params_n": int(ceil["params"].size),
+            "ionic": ionic, "audit": audit}
+
+
+def main():
+    res = run_ablation()
+    print("=" * 72)
+    print("STAGE 3 -- non-ideality ablation on parity-3 (Verdict #2)")
+    print("=" * 72)
+    print(f"audit: error={res['audit']['error_site']}  increment={res['audit']['increment_site']}")
+    print(f"Jacobian representability ceiling (separation): {res['ceiling']:.4f}")
+    print("\n-- subtractive table (frac_pass | sep_mean) --")
+    for r in res["subtractive"]:
+        print(f"  {r['cond']:<22}{r['frac_pass']:>6.2f} | {r['sep_mean']:>8.4f}")
+    print("\n-- phi vs periphery neuron (frac_pass) --")
+    print(f"  {'a':>6}{'monolithic':>14}{'tiled':>10}")
+    for r in res["phi_vs_neuron"]:
+        print(f"  {r['a']:>6.2f}{r['mono_frac']:>14.2f}{r['tiled_frac']:>10.2f}")
+    print("\n-- per-gate sweeps: first foreclosure (frac_pass < 0.5) --")
+    for ax, rows in res["sweeps"].items():
+        knee = next((r["value"] for r in rows if r["frac_pass"] < 0.5), None)
+        print(f"  {ax:<12} cliff at value={knee}")
+    if res["ionic"] is not None:
+        print(f"\nionic full-device frac_solved: "
+              f"{next((r['frac_solved'] for r in res['ionic']['rows'] if r['cond']=='full device'), None)}")
+    with open("ablation_parity3.json", "w") as f:
+        json.dump(res, f, indent=2)
+    print("\nraw numbers -> ablation_parity3.json")
+
+
+if __name__ == "__main__":
+    main()

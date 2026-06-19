@@ -40,3 +40,14 @@ def test_subtractive_table_shape():
 
 def test_load_ionic_missing_file_returns_none():
     assert ablation.load_ionic("F:/does/not/exist/device_ablation.json") is None
+
+
+def test_run_ablation_tiny_shape():
+    res = ablation.run_ablation(H=4, n_epochs=15, seeds=range(2),
+                                sweep_specs={"sigma_write": [0.0, 0.3]},
+                                a_values=[0.4, 0.0], ceiling_seeds=range(1),
+                                ionic_path="F:/nope/device_ablation.json")
+    assert set(("sweeps", "subtractive", "phi_vs_neuron", "ceiling", "ionic", "audit")) <= set(res)
+    assert res["audit"]["error_site"] == "off_array_cpu"
+    assert "sigma_write" in res["sweeps"]
+    assert res["ionic"] is None                                   # missing file tolerated
