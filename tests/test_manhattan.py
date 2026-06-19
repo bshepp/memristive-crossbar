@@ -55,7 +55,8 @@ def test_smoke_learns_a_separable_symmetry_compatible_task():
 
 def test_run_experiment_returns_verdict_and_audit_shape():
     import manhattan as mh
-    res = mh.run_experiment(H=6, a=0.4, V_drive=1.5, n_epochs=60, seeds=range(2))
+    res = mh.run_experiment(H=6, a=0.4, V_drive=1.5, n_epochs=60, seeds=range(2),
+                            de_seeds=range(1), sgd_seeds=range(2))
     assert set(["de_ceiling", "sgd_ceiling", "device", "ideal", "verdict", "audit"]) <= set(res)
     assert res["verdict"]["status"] in {"PASS", "AMBIGUOUS", "FORECLOSE"}
     assert res["audit"]["error_site"] == "off_array_cpu"     # the headline honesty label is recorded

@@ -3,12 +3,15 @@ Audit stance (HALF co-located): the array computes the activations (physics); th
 OFF-ARRAY on the CPU via the analytic output Jacobian; the weight INCREMENT is PHYSICAL -- one
 fixed-amplitude programming pulse per edge whose dg/dt is the memristor model (with its non-idealities).
 Learning OUTCOMES are recorded, not asserted. See the design spec."""
+import json
+
 import numpy as np
 
-from crossbar import forward
+from crossbar import forward, build_full_diff, make_read_nonlinearity
 from jacobian import output_jacobian
-from memristor import apply_pulse, read_conductance, apply_drift
-from task import separation
+from memristor import apply_pulse, read_conductance, apply_drift, DeviceConfig, IDEAL
+from task import separation, parity3_data, verdict
+from ceilings import de_ceiling, sgd_ceiling
 
 
 def init_conductances(topo, rng, cfg):
@@ -73,14 +76,6 @@ def train(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3)
     return {"g": best_g, "separation": float(sep_mean), "curve": curve, "audit": audit}
 
 
-import json
-
-from crossbar import build_full_diff, make_read_nonlinearity
-from ceilings import de_ceiling, sgd_ceiling
-from memristor import DeviceConfig, IDEAL
-from task import parity3_data, verdict
-
-
 def _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds):
     seps, snr_hits = [], 0
     rng = np.random.default_rng(12345)
@@ -96,7 +91,8 @@ def _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds):
             "frac_pass": snr_hits / len(list(seps)), "audit": audit}
 
 
-def run_experiment(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), cfg=None):
+def run_experiment(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), cfg=None,
+                   de_seeds=range(4), sgd_seeds=range(20)):
     """Stage-2 Verdict #1: does the Manhattan in-situ rule learn parity-3 under device non-idealities,
     vs the DE representability ceiling and the SGD learnability ceiling? Outcome recorded, not asserted."""
     cfg = DeviceConfig() if cfg is None else cfg
@@ -104,8 +100,8 @@ def run_experiment(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), cfg=N
     topo = build_full_diff(H)
     phi, dphi = make_read_nonlinearity(a)
 
-    de = de_ceiling(topo, X, y, cfg.g_min, cfg.g_max, phi, dphi, V_drive, seeds=range(4))
-    sgd = sgd_ceiling(X, y, n_hid=H, seeds=range(20))
+    de = de_ceiling(topo, X, y, cfg.g_min, cfg.g_max, phi, dphi, V_drive, seeds=de_seeds)
+    sgd = sgd_ceiling(X, y, n_hid=H, seeds=sgd_seeds)
     dev = _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, list(seeds))
     idl = _sweep(IDEAL, topo, X, y, phi, dphi, V_drive, n_epochs, list(seeds))
 
