@@ -97,3 +97,54 @@ def null_anchor(topo, X, w_lo, w_hi, phi, dphi, V_drive):
     """All params at the mid-span baseline (no conductance differentiation). Separation ~ 0."""
     w0 = 0.5 * (w_lo + w_hi)
     return forward(topo, np.full(topo.n_params, w0), X, phi, dphi, V_drive)
+
+
+@dataclass
+class TiledTopology:
+    """Feedforward two-layer tiled crossbar: closed-form virtual-ground differential MACs with an
+    explicit periphery activation. Bias-free (a nonzero voltage bias would break the net's oddness;
+    see the design spec). Trainable params are the positive-rail conductances of both layers."""
+    name: str
+    n_in: int
+    H: int
+    n_params: int
+
+
+def build_tiled_periphery(H, n_in=3):
+    """3 inputs -> H hidden (tanh periphery) -> 1 differential readout. Params, in order:
+    g1p (H*n_in), g1n (H*n_in), g2p (H), g2n (H). Signed weights are g1p-g1n and g2p-g2n."""
+    n_params = 2 * H * n_in + 2 * H
+    return TiledTopology("tiled_periphery", n_in, H, n_params)
+
+
+def tiled_unpack(topo, params):
+    """Slice the flat conductance vector into (g1p, g1n, g2p, g2n)."""
+    H, n_in = topo.H, topo.n_in
+    p = np.asarray(params, float)
+    i = 0
+    g1p = p[i:i + H * n_in].reshape(H, n_in); i += H * n_in
+    g1n = p[i:i + H * n_in].reshape(H, n_in); i += H * n_in
+    g2p = p[i:i + H]; i += H
+    g2n = p[i:i + H]; i += H
+    return g1p, g1n, g2p, g2n
+
+
+def tiled_pass(topo, params, X, phi, V_drive, f=np.tanh):
+    """Forward intermediates of the tiled net. Each layer is a virtual-ground MAC: the per-device
+    read current is g*phi(V)*V, so the layer input is transconducted by s(V)=phi(V)*V (odd in V)."""
+    g1p, g1n, g2p, g2n = tiled_unpack(topo, params)
+    drive = np.asarray(X, float) * V_drive               # (P, n_in) row voltages
+    s1 = phi(drive) * drive                              # (P, n_in) read-transconducted input
+    W1 = g1p - g1n                                       # (H, n_in) signed layer-1 weights
+    pre1 = s1 @ W1.T                                     # (P, H)
+    a1 = f(pre1)                                         # (P, H) explicit periphery neuron
+    s2 = phi(a1) * a1                                    # (P, H) layer-2 transconducted input
+    w2 = g2p - g2n                                       # (H,) signed layer-2 weights
+    out = s2 @ w2                                        # (P,) differential readout
+    return dict(s1=s1, W1=W1, pre1=pre1, a1=a1, s2=s2, w2=w2, out=out)
+
+
+def tiled_forward(topo, params, X, phi, dphi, V_drive, f=np.tanh):
+    """Differential readout of the tiled net. `dphi` is accepted (unused) so the signature matches
+    `forward`, making this a drop-in forward_fn for the Manhattan loop."""
+    return tiled_pass(topo, params, X, phi, V_drive, f)["out"]
