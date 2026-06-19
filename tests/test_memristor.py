@@ -87,3 +87,12 @@ def test_read_noise_off_is_identity():
     cfg = _cfg(sigma_read=0.0)
     g = np.array([0.5, 8.0])
     assert np.array_equal(mem.read_conductance(g, cfg, np.random.default_rng(0)), g)
+
+
+def test_vteam_pulse_train_monotone_and_bounded():
+    g = mem.vteam_pulse_train(n_pot=20, n_dep=20, V_write=1.2)
+    assert len(g) == 40
+    pot, dep = g[:20], g[19:40]                  # share the turning point
+    assert np.all(np.diff(pot) >= -1e-9)         # potentiation non-decreasing
+    assert np.all(np.diff(dep) <= 1e-9)          # depression non-increasing
+    assert g.min() >= 0.0                         # physical conductance stays non-negative

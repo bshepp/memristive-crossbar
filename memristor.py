@@ -64,3 +64,43 @@ def apply_drift(g, cfg):
         return g.copy()
     rest = cfg.g_rest if cfg.g_rest is not None else 0.5 * (cfg.g_min + cfg.g_max)
     return g + cfg.drift * (rest - g)
+
+
+# --- VTEAM realism cross-check (Kvatinsky et al., IEEE TCAS-II 2015) --------------------------------
+# Realism anchor only: confirms the phenomenological defaults (asymmetry, nonlinearity, range) sit in a
+# device-realistic regime. NOT used as the training substrate.
+
+_VTEAM_DEFAULT = dict(
+    w_on=0.0, w_off=3.0,          # internal state bounds (nm)
+    g_on=1.0e-1, g_off=1.0e1,     # conductance at w_on / w_off (matches DeviceConfig g_max/g_min)
+    v_on=-0.8, v_off=0.6,         # threshold voltages (V): below v_on depress, above v_off potentiate
+    k_on=-4.0, k_off=1.0,         # rate constants
+    alpha_on=3.0, alpha_off=3.0,  # nonlinearity exponents
+)
+
+
+def _vteam_dwdt(w, V, p):
+    if V >= p["v_off"]:
+        return p["k_off"] * (V / p["v_off"] - 1.0) ** p["alpha_off"]
+    if V <= p["v_on"]:
+        return p["k_on"] * (V / p["v_on"] - 1.0) ** p["alpha_on"]
+    return 0.0
+
+
+def _vteam_g(w, p):
+    # linear conductance-in-state map between the two bounds
+    frac = (w - p["w_on"]) / (p["w_off"] - p["w_on"])
+    return p["g_on"] + frac * (p["g_off"] - p["g_on"])
+
+
+def vteam_pulse_train(n_pot, n_dep, V_write=1.2, dt=1.0, params=None):
+    """Apply n_pot potentiation pulses (+V_write) then n_dep depression pulses (-V_write) to a VTEAM
+    state variable; return the conductance after each pulse. Realism anchor for the phenomenological model."""
+    p = dict(_VTEAM_DEFAULT if params is None else params)
+    w = p["w_on"]
+    out = []
+    for k in range(n_pot + n_dep):
+        V = V_write if k < n_pot else -V_write
+        w = float(np.clip(w + dt * _vteam_dwdt(w, V, p), p["w_on"], p["w_off"]))
+        out.append(_vteam_g(w, p))
+    return np.array(out)
