@@ -1,0 +1,26 @@
+import numpy as np
+import ablation
+import memristor as mem
+import crossbar as cb
+import task
+
+
+def test_apply_axis_gate_toggle_and_onoff_and_a():
+    base = mem.DeviceConfig()
+    cfg, phi, dphi = ablation.apply_axis("asym", 0.3, base)
+    assert cfg.asym == 0.3 and cfg.nonlin == base.nonlin          # only the named gate changes
+    cfg2, _, _ = ablation.apply_axis("onoff", 5.0, base)
+    assert np.isclose(cfg2.g_max, base.g_min * 5.0)               # compress dynamic range
+    cfg3, phi3, _ = ablation.apply_axis("onoff", 1.0, base)
+    assert cfg3.g_max > cfg3.g_min                                # ratio floored above 1 (no span->0)
+    _, phia, _ = ablation.apply_axis("a", 0.0, base)
+    assert np.allclose(phia(np.array([2.0])), 1.0)                # a=0 => phi==1 (Ohmic)
+
+
+def test_sweep_axis_shape():
+    X, y = task.parity3_data()
+    topo = cb.build_full_diff(4)
+    rows = ablation.sweep_axis("sigma_write", [0.0, 0.2], mem.DeviceConfig(),
+                               topo, X, y, 1.5, n_epochs=20, seeds=range(2))
+    assert [r["value"] for r in rows] == [0.0, 0.2]
+    assert all(set(("value", "sep_mean", "final_mean", "frac_pass")) <= set(r) for r in rows)
