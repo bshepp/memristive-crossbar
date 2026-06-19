@@ -71,3 +71,70 @@ def train(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3)
     # Use best-so-far weights to evaluate final separation (coarse fixed-amplitude pulses dither near optimum)
     sep_mean, _ = evaluate_separation(topo, best_g, X, y, phi, dphi, V_drive, cfg, rng)
     return {"g": best_g, "separation": float(sep_mean), "curve": curve, "audit": audit}
+
+
+import json
+
+from crossbar import build_full_diff, make_read_nonlinearity
+from ceilings import de_ceiling, sgd_ceiling
+from memristor import DeviceConfig, IDEAL
+from task import parity3_data, verdict
+
+
+def _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds):
+    seps, snr_hits = [], 0
+    rng = np.random.default_rng(12345)
+    audit = None
+    for s in seeds:
+        res = train(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=n_epochs, seed=int(s))
+        audit = res["audit"]
+        sep, floor = evaluate_separation(topo, res["g"], X, y, phi, dphi, V_drive, cfg, rng)
+        seps.append(sep)
+        if verdict(sep, floor)["status"] == "PASS":
+            snr_hits += 1
+    return {"sep_mean": float(np.mean(seps)), "sep_per_seed": [float(v) for v in seps],
+            "frac_pass": snr_hits / len(list(seps)), "audit": audit}
+
+
+def run_experiment(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), cfg=None):
+    """Stage-2 Verdict #1: does the Manhattan in-situ rule learn parity-3 under device non-idealities,
+    vs the DE representability ceiling and the SGD learnability ceiling? Outcome recorded, not asserted."""
+    cfg = DeviceConfig() if cfg is None else cfg
+    X, y = parity3_data()
+    topo = build_full_diff(H)
+    phi, dphi = make_read_nonlinearity(a)
+
+    de = de_ceiling(topo, X, y, cfg.g_min, cfg.g_max, phi, dphi, V_drive, seeds=range(4))
+    sgd = sgd_ceiling(X, y, n_hid=H, seeds=range(20))
+    dev = _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, list(seeds))
+    idl = _sweep(IDEAL, topo, X, y, phi, dphi, V_drive, n_epochs, list(seeds))
+
+    # verdict on the device run: mean separation vs a floor from one representative noisy eval
+    rng = np.random.default_rng(0)
+    g0 = init_conductances(topo, rng, cfg)
+    _, floor = evaluate_separation(topo, g0, X, y, phi, dphi, V_drive, cfg, rng)
+    vd = verdict(dev["sep_mean"], floor)
+    return {"H": H, "a": a, "V_drive": V_drive, "n_epochs": n_epochs, "n_seeds": len(list(seeds)),
+            "de_ceiling": de["separation"], "sgd_ceiling": sgd["frac_solved"],
+            "device": dev, "ideal": idl, "verdict": vd, "audit": dev["audit"]}
+
+
+def main():
+    res = run_experiment()
+    print("=" * 70)
+    print("STAGE 2 -- Manhattan in-situ rule on parity-3 (Verdict #1)")
+    print("=" * 70)
+    print(f"audit: error={res['audit']['error_site']}  increment={res['audit']['increment_site']}")
+    print(f"DE representability ceiling (separation): {res['de_ceiling']:.4f}")
+    print(f"SGD learnability ceiling (frac_solved):   {res['sgd_ceiling']:.2f}")
+    print(f"{'run':<10}{'sep_mean':>12}{'frac_pass(SNR>=3)':>20}")
+    for label, key in (("ideal", "ideal"), ("device", "device")):
+        print(f"{label:<10}{res[key]['sep_mean']:>12.4f}{res[key]['frac_pass']:>20.2f}")
+    print(f"VERDICT (device): {res['verdict']['status']}  (SNR={res['verdict']['snr']:.2f})")
+    with open("manhattan_parity3.json", "w") as f:
+        json.dump(res, f, indent=2)
+    print("raw numbers -> manhattan_parity3.json")
+
+
+if __name__ == "__main__":
+    main()
