@@ -6,13 +6,11 @@ See docs/superpowers/specs/2026-06-19-stage3-ablation-design.md."""
 import dataclasses
 import json
 
-import numpy as np
-
-from crossbar import build_full_diff, build_tiled_periphery, forward, tiled_forward, make_read_nonlinearity
-from manhattan import _sweep, monolithic_grad
+from crossbar import build_full_diff, build_tiled_periphery, tiled_forward, make_read_nonlinearity
+from manhattan import _sweep
 from memristor import DeviceConfig, IDEAL
 from periphery import tiled_gradient
-from task import parity3_data, separation, verdict
+from task import parity3_data
 
 _GATES = ("nonlin", "asym", "n_levels", "sigma_write", "sigma_read", "drift")
 _ONOFF_FLOOR = 1.1                                  # min g_max/g_min so the device-model span stays > 0
