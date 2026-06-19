@@ -64,3 +64,26 @@ def test_read_noise_has_expected_scale():
     g = np.full(20000, 5.0)
     r = mem.read_conductance(g, cfg, rng)
     assert abs(np.std(r) - 0.02 * (cfg.g_max - cfg.g_min)) < 0.01
+
+
+def test_drift_off_leaves_conductance_unchanged():
+    # Gate-off contract: drift=0 => apply_drift is the identity (ablation 'no drift' must be inert).
+    cfg = _cfg(drift=0.0)
+    g = np.array([0.3, 5.0, 9.7])
+    assert np.array_equal(mem.apply_drift(g, cfg), g)
+
+
+def test_write_noise_off_makes_pulse_deterministic():
+    # Gate-off contract: sigma_write=0 => apply_pulse is deterministic regardless of the rng stream.
+    cfg = _cfg(sigma_write=0.0)
+    g = np.array([2.0, 6.0])
+    a = mem.apply_pulse(g, +1, cfg, np.random.default_rng(1))
+    b = mem.apply_pulse(g, +1, cfg, np.random.default_rng(999))
+    assert np.array_equal(a, b)
+
+
+def test_read_noise_off_is_identity():
+    # Gate-off contract: sigma_read=0 => read_conductance returns the conductance unchanged.
+    cfg = _cfg(sigma_read=0.0)
+    g = np.array([0.5, 8.0])
+    assert np.array_equal(mem.read_conductance(g, cfg, np.random.default_rng(0)), g)
