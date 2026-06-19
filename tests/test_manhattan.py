@@ -33,10 +33,15 @@ def test_audit_records_off_array_error():
     assert audit["increment_site"] == "physical_pulse"
 
 
-def test_xor_smoke_separation_becomes_positive():
-    # Low bar: an ideal device should at least push XOR separation positive (classes separable).
-    X = np.array([[1., 1., 0], [1., -1., 0], [-1., 1., 0], [-1., -1., 0]])
-    y = np.array([1., -1., -1., 1.])            # XOR on the first two bits (parity-2)
+def test_smoke_learns_a_separable_symmetry_compatible_task():
+    # The differential net with even phi(u)=1+a*u^2 (ground at 0) is ODD: V_out(-x) = -V_out(x).
+    # So a learnable task must have each class be the negation-image of the other, else two-sided
+    # separation is forced <= 0. (Parity-3 satisfies this; XOR with a fixed bit does NOT.) Here
+    # y = x1 over the 8 +/-1 patterns: negating x flips x1 hence y, and the task is linearly separable,
+    # so the in-situ rule should drive separation positive. This is the end-to-end plumbing smoke
+    # (forward -> Jacobian sign -> physical pulse); the parity-3 OUTCOME is measured by the driver.
+    X = np.array([[1 - 2 * ((i >> b) & 1) for b in range(3)] for i in range(8)], float)
+    y = X[:, 0]
     topo = cb.build_full_diff(6)
     phi, dphi = cb.make_read_nonlinearity(0.4)
     res = mh.train(topo, X, y, phi, dphi, 1.5, mem.IDEAL, n_epochs=400, seed=0, target=0.3)
