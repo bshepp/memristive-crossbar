@@ -17,13 +17,15 @@ def test_full_diff_param_count_and_readout():
 
 
 def test_forward_matches_hand_solved_divider_single_rail_H1():
-    # Single hidden node, Ohmic phi: a tiny resistive ladder whose output we can sanity-bound.
+    # H=1, all unit conductances, X=[1,0,0], V_drive=1. Interior KCL:
+    #   node hidden(4): 5*V4 - 1 - V5 = 0 ;  node out(5): 2*V5 - V4 = 0  => V4 = 2*V5
+    #   => 9*V5 = 1 => V_out = V5 = 1/9.
     topo = cb.build_single_rail(1)
     phi, dphi = cb.make_read_nonlinearity(0.0)
     X = np.array([[1.0, 0.0, 0.0]])
-    g = np.ones(topo.n_params)                  # all unit conductances
+    g = np.ones(topo.n_params)
     out = cb.forward(topo, g, X, phi, dphi, V_drive=1.0)
-    assert np.isfinite(out[0]) and 0.0 <= out[0] <= 1.0   # bounded by the driven inputs/ground
+    assert abs(out[0] - 1.0 / 9.0) < 1e-9
 
 
 def test_null_anchor_has_near_zero_separation_on_parity3():
@@ -37,13 +39,16 @@ def test_null_anchor_has_near_zero_separation_on_parity3():
 
 
 def test_single_rail_is_monotone_in_each_input():
-    # The maximum-principle wall: positive conductances => output monotone in every input.
+    # Maximum principle: with positive conductances and Ohmic reads, the single-rail output is
+    # monotone (non-decreasing) in EVERY input. Check each coordinate from a random baseline.
     topo = cb.build_single_rail(4)
     phi, dphi = cb.make_read_nonlinearity(0.0)
     rng = np.random.default_rng(0)
     g = rng.uniform(0.2, 1.8, topo.n_params)
-    base = np.array([[0.0, 0.0, 0.0]])
-    hi = np.array([[1.0, 0.0, 0.0]])
-    o_base = cb.forward(topo, g, base, phi, dphi, 1.0)[0]
-    o_hi = cb.forward(topo, g, hi, phi, dphi, 1.0)[0]
-    assert o_hi >= o_base - 1e-9                # raising an input cannot lower the (single-rail) output
+    for i in range(3):
+        x = rng.uniform(-1.0, 1.0, (1, 3))
+        x_lo = x.copy(); x_lo[0, i] = -1.0
+        x_hi = x.copy(); x_hi[0, i] = 1.0
+        o_lo = cb.forward(topo, g, x_lo, phi, dphi, 1.0)[0]
+        o_hi = cb.forward(topo, g, x_hi, phi, dphi, 1.0)[0]
+        assert o_hi >= o_lo - 1e-9      # raising input i cannot lower the single-rail output
