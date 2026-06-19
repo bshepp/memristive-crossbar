@@ -2,6 +2,8 @@ import numpy as np
 import crossbar as cb
 import task
 import periphery as periph
+import manhattan as mh
+import memristor as mem
 
 
 def test_build_tiled_periphery_param_count():
@@ -53,3 +55,23 @@ def test_tiled_gradient_matches_finite_difference():
         d = np.zeros_like(params); d[j] = eps
         g_num[j] = (energy(params + d) - energy(params - d)) / (2 * eps)
     assert np.allclose(g_analytic, g_num, rtol=1e-4, atol=1e-6)
+
+
+def test_ohmic_tiled_separates_but_monolithic_cannot():
+    X, y = task.parity3_data()
+    phi0, dphi0 = cb.make_read_nonlinearity(0.0)        # Ohmic: device has NO nonlinearity
+
+    # Monolithic at a=0 is a linear map -> parity-3 is not two-sided separable -> separation <= 0.
+    mono = cb.build_full_diff(6)
+    res_m = mh.train(mono, X, y, phi0, dphi0, 1.5, mem.IDEAL, n_epochs=150, seed=0, target=0.3)
+    mono_sep = task.separation(cb.forward(mono, res_m["g"], X, phi0, dphi0, 1.5), y)
+    assert mono_sep <= 1e-6
+
+    # Tiled at a=0 is a bias-free tanh-MLP -> can separate parity-3 (best over a few seeds).
+    tiled = cb.build_tiled_periphery(6)
+    best = -np.inf
+    for s in range(5):
+        res_t = mh.train(tiled, X, y, phi0, dphi0, 1.5, mem.IDEAL, n_epochs=500, seed=s, target=0.3,
+                         forward_fn=cb.tiled_forward, grad_fn=periph.tiled_gradient)
+        best = max(best, task.separation(cb.tiled_forward(tiled, res_t["g"], X, phi0, dphi0, 1.5), y))
+    assert best > 0.0
