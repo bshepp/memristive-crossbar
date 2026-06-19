@@ -24,3 +24,19 @@ def test_sweep_axis_shape():
                                topo, X, y, 1.5, n_epochs=20, seeds=range(2))
     assert [r["value"] for r in rows] == [0.0, 0.2]
     assert all(set(("value", "sep_mean", "final_mean", "frac_pass")) <= set(r) for r in rows)
+
+
+def test_subtractive_table_shape():
+    X, y = task.parity3_data()
+    topo = cb.build_full_diff(4)
+    phi, dphi = cb.make_read_nonlinearity(0.4)
+    hard = mem.DeviceConfig(nonlin=6.0, asym=0.2, n_levels=8, sigma_write=0.2, sigma_read=0.1, drift=0.02)
+    rows = ablation.subtractive_table(hard, topo, X, y, phi, dphi, 1.5, n_epochs=20, seeds=range(2))
+    labels = [r["cond"] for r in rows]
+    assert labels[0] == "full device (hard)"
+    for gate in ("nonlin", "asym", "n_levels", "sigma_write", "sigma_read", "drift"):
+        assert f"- {gate}" in labels
+
+
+def test_load_ionic_missing_file_returns_none():
+    assert ablation.load_ionic("F:/does/not/exist/device_ablation.json") is None

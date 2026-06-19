@@ -41,3 +41,42 @@ def sweep_axis(axis, values, base_cfg, topo, X, y, V_drive, n_epochs, seeds, a_b
         rows.append({"value": v, "sep_mean": r["sep_mean"], "final_mean": r["final_mean"],
                      "frac_pass": r["frac_pass"]})
     return rows
+
+
+def subtractive_table(hard_cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds):
+    """Leave-one-out table at a calibrated-hard baseline: full-device-hard, then hard minus each
+    non-ideality (gate returned to its IDEAL value). The removal that recovers the most frac_pass is the
+    binding non-ideality at that operating point. This is the artifact compared to the ionic table."""
+    def row(label, cfg):
+        r = _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, list(seeds))
+        return {"cond": label, "sep_mean": r["sep_mean"], "final_mean": r["final_mean"],
+                "frac_pass": r["frac_pass"], "n": len(list(seeds))}
+    rows = [row("full device (hard)", hard_cfg)]
+    for gate in _GATES:
+        cfg = dataclasses.replace(hard_cfg, **{gate: getattr(IDEAL, gate)})
+        rows.append(row(f"- {gate}", cfg))
+    return rows
+
+
+def phi_vs_neuron(topo_mono, topo_tiled, X, y, cfg, V_drive, a_values, n_epochs, seeds):
+    """Monolithic (nonlinearity = device read curvature) vs tiled (nonlinearity = periphery neuron),
+    swept over a -> 0. The monolithic net is expected to foreclose as a -> 0; the tiled net is not."""
+    rows = []
+    for a in a_values:
+        phi, dphi = make_read_nonlinearity(a)
+        m = _sweep(cfg, topo_mono, X, y, phi, dphi, V_drive, n_epochs, list(seeds))
+        t = _sweep(cfg, topo_tiled, X, y, phi, dphi, V_drive, n_epochs, list(seeds),
+                   forward_fn=tiled_forward, grad_fn=tiled_gradient)
+        rows.append({"a": a, "mono_frac": m["frac_pass"], "mono_sep": m["sep_mean"],
+                     "tiled_frac": t["frac_pass"], "tiled_sep": t["sep_mean"]})
+    return rows
+
+
+def load_ionic(path):
+    """Read the ionic device_ablation.json as data (read-only, never import upstream code).
+    Returns None if absent so the driver degrades gracefully."""
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (FileNotFoundError, OSError, ValueError):
+        return None
