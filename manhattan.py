@@ -7,7 +7,7 @@ import json
 
 import numpy as np
 
-from crossbar import forward, build_full_diff, make_read_nonlinearity
+from crossbar import forward, build_full_diff, make_read_nonlinearity, tiled_forward
 from jacobian import output_jacobian
 from memristor import apply_pulse, read_conductance, apply_drift, DeviceConfig, IDEAL
 from task import separation, parity3_data, verdict
@@ -22,73 +22,82 @@ def init_conductances(topo, rng, cfg):
     return np.clip(g, cfg.g_min, cfg.g_max)
 
 
-def manhattan_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, target=0.3):
-    """One full-batch Manhattan update. Returns (g_new, audit)."""
-    out = forward(topo, g, X, phi, dphi, V_drive)            # physics: array read
-    t = np.asarray(y, float) * target                        # off-array (CPU): target + error
-    err = out - t
-    J = output_jacobian(topo, g, X, phi, dphi, V_drive)      # off-array (CPU): error gradient
-    grad = err @ J                                           # dE/dg per edge (E = 1/2 sum err^2)
-    sign = np.sign(grad)                                     # Manhattan: only the sign is used
-    # descent: increase g where grad<0 (potentiate), decrease where grad>0 (depress)
+def monolithic_grad(topo, g, X, y, phi, dphi, V_drive, target=0.3):
+    """dE/dg for the monolithic differential net via the analytic output Jacobian (off-array CPU)."""
+    out = forward(topo, g, X, phi, dphi, V_drive)
+    err = out - np.asarray(y, float) * target
+    return err @ output_jacobian(topo, g, X, phi, dphi, V_drive)
+
+
+def manhattan_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, target=0.3, grad_fn=None):
+    """One full-batch Manhattan update. grad_fn(topo,g,X,y,phi,dphi,V_drive,target)->dE/dg
+    (default: monolithic_grad). Returns (g_new, audit)."""
+    grad_fn = monolithic_grad if grad_fn is None else grad_fn
+    grad = grad_fn(topo, g, X, y, phi, dphi, V_drive, target=target)   # off-array (CPU) error gradient
+    sign = np.sign(grad)                                              # Manhattan: only the sign is used
     g_new = g.copy()
     pot = sign < 0
     dep = sign > 0
     if np.any(pot):
-        g_new[pot] = apply_pulse(g[pot], +1, cfg, rng)       # physics: programming pulse
+        g_new[pot] = apply_pulse(g[pot], +1, cfg, rng)                # physics: programming pulse
     if np.any(dep):
         g_new[dep] = apply_pulse(g[dep], -1, cfg, rng)
     audit = {"rule": "manhattan_sign", "error_site": "off_array_cpu", "increment_site": "physical_pulse"}
     return g_new, audit
 
 
-def evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng, n_reads=64):
+def evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng, n_reads=64, forward_fn=forward):
     """Mean two-sided separation over noisy reads + the read-noise floor (std across reads)."""
     seps = []
     for _ in range(n_reads):
         g_read = read_conductance(g, cfg, rng)
         np.clip(g_read, cfg.g_min, cfg.g_max, out=g_read)
-        out = forward(topo, g_read, X, phi, dphi, V_drive)
+        out = forward_fn(topo, g_read, X, phi, dphi, V_drive)
         seps.append(separation(out, y))
     seps = np.asarray(seps)
     floor = max(float(np.std(seps)), 1e-9)
     return float(np.mean(seps)), floor
 
 
-def train(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3):
-    """Full-batch Manhattan training. Records the separation learning curve. Outcome is reported, not asserted."""
+def train(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3,
+          forward_fn=forward, grad_fn=None):
+    """Full-batch Manhattan training (drives the monolithic net by default; pass forward_fn=tiled_forward
+    and grad_fn=tiled_gradient for the tiled net). Outcome reported, not asserted."""
     rng = np.random.default_rng(seed)
     g = init_conductances(topo, rng, cfg)
     curve, audit = [], None
     best_sep = -np.inf
     best_g = g.copy()
     for _ in range(n_epochs):
-        g, audit = manhattan_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, target=target)
-        g = apply_drift(g, cfg)                               # retention between epochs
+        g, audit = manhattan_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, target=target, grad_fn=grad_fn)
+        g = apply_drift(g, cfg)
         np.clip(g, cfg.g_min, cfg.g_max, out=g)
-        ep_sep = separation(forward(topo, g, X, phi, dphi, V_drive), y)
+        ep_sep = separation(forward_fn(topo, g, X, phi, dphi, V_drive), y)
         curve.append(ep_sep)
         if ep_sep > best_sep:
             best_sep = ep_sep
             best_g = g.copy()
-    # Use best-so-far weights to evaluate final separation (coarse fixed-amplitude pulses dither near optimum)
-    sep_mean, _ = evaluate_separation(topo, best_g, X, y, phi, dphi, V_drive, cfg, rng)
-    return {"g": best_g, "separation": float(sep_mean), "curve": curve, "audit": audit}
+    sep_mean, _ = evaluate_separation(topo, best_g, X, y, phi, dphi, V_drive, cfg, rng, forward_fn=forward_fn)
+    final_mean, _ = evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng, forward_fn=forward_fn)
+    return {"g": best_g, "separation": float(sep_mean), "final_separation": float(final_mean),
+            "curve": curve, "audit": audit}
 
 
-def _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds):
-    seps, snr_hits = [], 0
+def _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds, forward_fn=forward, grad_fn=None):
+    seps, finals, snr_hits = [], [], 0
     rng = np.random.default_rng(12345)
     audit = None
     for s in seeds:
-        res = train(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=n_epochs, seed=int(s))
+        res = train(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=n_epochs, seed=int(s),
+                    forward_fn=forward_fn, grad_fn=grad_fn)
         audit = res["audit"]
-        sep, floor = evaluate_separation(topo, res["g"], X, y, phi, dphi, V_drive, cfg, rng)
+        finals.append(res["final_separation"])
+        sep, floor = evaluate_separation(topo, res["g"], X, y, phi, dphi, V_drive, cfg, rng, forward_fn=forward_fn)
         seps.append(sep)
         if verdict(sep, floor)["status"] == "PASS":
             snr_hits += 1
     return {"sep_mean": float(np.mean(seps)), "sep_per_seed": [float(v) for v in seps],
-            "frac_pass": snr_hits / len(list(seps)), "audit": audit}
+            "final_mean": float(np.mean(finals)), "frac_pass": snr_hits / len(list(seps)), "audit": audit}
 
 
 def run_experiment(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), cfg=None,

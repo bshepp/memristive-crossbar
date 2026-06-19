@@ -60,3 +60,19 @@ def test_run_experiment_returns_verdict_and_audit_shape():
     assert set(["de_ceiling", "sgd_ceiling", "device", "ideal", "verdict", "audit"]) <= set(res)
     assert res["verdict"]["status"] in {"PASS", "AMBIGUOUS", "FORECLOSE"}
     assert res["audit"]["error_site"] == "off_array_cpu"     # the headline honesty label is recorded
+
+
+def test_step_moves_tiled_weights_along_gradient_sign_ideal_device():
+    topo = cb.build_tiled_periphery(4)
+    phi, dphi = cb.make_read_nonlinearity(0.4)
+    X, y = task.parity3_data()
+    rng = np.random.default_rng(0)
+    g = mh.init_conductances(topo, rng, mem.IDEAL)
+    import periphery as periph
+    grad = periph.tiled_gradient(topo, g, X, y, phi, dphi, 1.5, target=0.3)
+    g_new, audit = mh.manhattan_step(topo, g, X, y, phi, dphi, 1.5, mem.IDEAL,
+                                     np.random.default_rng(1), target=0.3,
+                                     grad_fn=periph.tiled_gradient)
+    moved = ~np.isclose(g_new, g)
+    assert np.all(np.sign(g_new[moved] - g[moved]) == -np.sign(grad[moved]))
+    assert audit["error_site"] == "off_array_cpu"
