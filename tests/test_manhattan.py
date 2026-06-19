@@ -16,7 +16,10 @@ def test_step_moves_weights_along_gradient_sign_ideal_device():
     t = y * 0.3
     err = out - t
     grad = err @ jac.output_jacobian(topo, g, X, phi, dphi, 1.5)   # dE/dg per edge
-    g_new, audit = mh.manhattan_step(topo, g, X, y, phi, dphi, 1.5, mem.IDEAL, rng, target=0.3)
+    # IDEAL has sigma_write=0, so the pulse is deterministic (consumes no RNG); use a fresh RNG so the
+    # comparison against the externally-computed grad is independent of any device-noise stream.
+    g_new, audit = mh.manhattan_step(topo, g, X, y, phi, dphi, 1.5, mem.IDEAL,
+                                     np.random.default_rng(1), target=0.3)
     moved = ~np.isclose(g_new, g)
     # where it moved and isn't clamped, it moved opposite to the error-gradient sign (descent)
     assert np.all(np.sign(g_new[moved] - g[moved]) == -np.sign(grad[moved]))
@@ -31,6 +34,7 @@ def test_audit_records_off_array_error():
     _, audit = mh.manhattan_step(topo, g, X, y, phi, dphi, 1.5, mem.IDEAL, rng)
     assert audit["error_site"] == "off_array_cpu"
     assert audit["increment_site"] == "physical_pulse"
+    assert audit["rule"] == "manhattan_sign"
 
 
 def test_smoke_learns_a_separable_symmetry_compatible_task():
