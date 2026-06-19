@@ -79,7 +79,7 @@ def test_tiled_forward_is_odd_in_input():
     phi, dphi = cb.make_read_nonlinearity(0.4)
     X, _ = task.parity3_data()
     out_pos = cb.tiled_forward(topo, params, X, phi, dphi, 1.5)
-    out_neg = cb.tiled_forward(topo, -X, params if False else params, phi, dphi, 1.5)
+    out_neg = cb.tiled_forward(topo, -X, params, phi, dphi, 1.5)
     assert np.allclose(out_neg, -out_pos, atol=1e-9)
 ```
 
