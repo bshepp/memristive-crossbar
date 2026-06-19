@@ -1,0 +1,126 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this project is
+
+`02-memristive-crossbar` is one project in the **physical-learning-substrates** portfolio
+(`../README.md`). The portfolio thesis: a learning substrate where *the signal being processed is the
+same physical event that reshapes the processor* — compute and weight-update are co-located. The
+**mandatory audit question for every learning result is "who computes the update?"** — physics
+(on-array) or a CPU optimizer (off-array). State it explicitly; an offline optimizer finding good
+weights is *representability*, not *learning*.
+
+02's role is the **calibrated baseline**: a differential memristive crossbar with a hardware-friendly
+in-situ learning rule, tested on **parity-3**. The headline experiment is whether the memristor's own
+read-I–V nonlinearity is *enough* to learn parity-3 within realistic device limits, and **which device
+non-ideality binds**.
+
+The full design rationale, pre-registered verdicts, and staging are in
+`docs/superpowers/specs/2026-06-18-memristive-crossbar-design.md`. Read it before non-trivial work.
+**Section 12 (Errata) records design assumptions that were found wrong during implementation — the code
+is the source of truth where they conflict.**
+
+## Commands
+
+Python 3 + NumPy + SciPy + pytest. No build step, no package install, no other dependencies.
+
+```bash
+# Run the test suite — MUST be invoked from the project root with `python -m pytest`, NOT bare `pytest`.
+# There is no conftest.py / pyproject.toml; tests import root modules directly (`import manhattan`),
+# so the project root must be on sys.path. `python -m pytest` puts CWD on the path; bare `pytest` does
+# not and will fail to import the modules under test.
+python -m pytest                      # full suite (~45s; the Manhattan/ceilings tests dominate)
+python -m pytest tests/test_task.py   # one module
+python -m pytest tests/test_manhattan.py -q -k smoke   # one test by keyword
+
+# Run the Stage-2 experiment driver (Verdict #1). Prints a table, writes manhattan_parity3.json.
+python manhattan.py
+```
+
+Each source module `X.py` has a sibling `tests/test_X.py`. Drivers expose a `main()` that prints a
+table and dumps JSON (house pattern).
+
+## Architecture and data flow
+
+The forward pass is literally *"the crossbar read IS the conductance-Laplacian solve."* Modules, in
+dependency order:
+
+- **`solver.py`** (vendored, verbatim) — `solve_batched`: a batched Newton Kirchhoff solve over a
+  conductance graph, vectorized across all input patterns. Edges carry `g(ΔV) = w·phi(ΔV)`.
+- **`crossbar.py`** — the differential topology. `build_full_diff(H)` builds **two independent positive
+  subnetworks** sharing the inputs; the readout is `V_out = V[out⁺] − V[out⁻]`. Trainable params are
+  the positive edge **conductances** `g`; the signed weight is the differential `g⁺ − g⁻`. The
+  nonlinearity is the memristor's even read curvature `phi(u) = 1 + a·u²` from `make_read_nonlinearity(a)`
+  (`a=0` ⇒ pure-Ohmic linear map, which provably cannot separate parity-3).
+- **`jacobian.py`** (vendored, adapted) — `output_jacobian`: analytic `∂V_out/∂g` via the implicit
+  function theorem, reusing the solve's factorization. Supplies the Manhattan rule's **off-array** error
+  gradient.
+- **`task.py`** (vendored) — `parity3_data` (8 patterns, ±1 encoding, `y = x1·x2·x3`),
+  `separation` (TWO-SIDED — positive iff a threshold separates the classes in *either* polarity), and
+  `verdict` (SNR = separation / read-noise floor; PASS ≥ 3, AMBIGUOUS 1–3, FORECLOSE < 1 or overlap).
+- **`memristor.py`** — the genuine contribution: a compact `dg/dt` programming model whose
+  non-idealities are **individually gateable** so the ablation can switch each off and recover an ideal
+  device. `DeviceConfig` holds the gates; `IDEAL` is the all-gates-off device. `apply_pulse` does one
+  potentiation/depression pulse; `read_conductance`/`apply_drift` model read noise and retention. Also
+  includes a **VTEAM cross-check** (`vteam_pulse_train`) — a realism anchor only, *not* the training
+  substrate.
+- **`ceilings.py`** — `de_ceiling` (offline `differential_evolution` → representability ceiling) and
+  `sgd_ceiling` (idealized tanh-MLP backprop → learnability ceiling).
+- **`manhattan.py`** — the Manhattan / sign-rule in-situ learning loop + the experiment driver. One step:
+  (1) physics forward read; (2) **off-array CPU** error gradient via `output_jacobian`, keeping only its
+  **sign**; (3) one physical programming pulse per edge in the descent direction. Emits an **audit
+  record** (`error_site=off_array_cpu`, `increment_site=physical_pulse`) — *half co-located*.
+
+## Two facts that are easy to get wrong
+
+1. **The differential net is an ODD function of the input** (`V_out(−x) = −V_out(x)`), because `phi` is
+   even and ground is at 0 V. Therefore a task is two-sided-separable **only if its two classes are
+   negation-images of each other**. Parity-3 satisfies this (negating all bits flips parity). **XOR /
+   parity-2 with a fixed bit does NOT** — it places a negation pair in the same class, forcing
+   `separation ≤ 0`, and is unlearnable here by construction. Smoke tests use a negation-antisymmetric
+   task (`y = x1`), not XOR. Any new smoke/warm-up task must respect this symmetry.
+
+2. **The DE "representability ceiling" under-converges** on the ~10·H-parameter space and has returned a
+   value *below* the in-situ result (logically impossible for a true upper bound). Do not over-read it;
+   representability is established directly by the in-situ rule finding a separating configuration. Stage
+   3 should use a Jacobian gradient polish, not more DE budget.
+
+## Project conventions (from `../README.md` and the spec)
+
+- **Self-containment:** write only inside `02-memristive-crossbar\`. Upstream `F:\science-projects\self-assembly`
+  is **read-only**; needed modules are **vendored** in with a provenance header (`solver.py`, `jacobian.py`,
+  `task.py`). Do not import from `self-assembly` at runtime, and do not edit a vendored file to diverge
+  silently — re-vendor instead. Do **not** touch `00-shared-harness` or siblings `03`–`05` (concurrent sessions).
+- **Record, don't assert, outcomes.** Tests assert *mechanics* + a low-bar smoke check only. The parity-3
+  PASS/AMBIGUOUS/FORECLOSE verdict is measured and dumped by the driver, never asserted. **Foreclosure is
+  a valid, cheap result** — document it, don't force a PASS.
+- **Findings docs keep `Observed` and `Interpretation` strictly separate** (see
+  `docs/superpowers/findings/`). Every learning result states who computed the update.
+- **Status:** Stages 0–2 are complete — **Verdict #1 = PASS** (Manhattan in-situ rule learns parity-3,
+  ~24× above the read-noise floor; `manhattan_parity3.json`). Stage 3 (non-ideality ablation, the
+  headline calibration result) and Stage 4 (coupled-learning / eqprop, the *fully* co-located variant)
+  are future work; `coupled.py` and `ablation.py` do not exist yet.
+- **Process:** use the superpowers skills (`brainstorming` → `writing-plans` →
+  `subagent-driven-development`/TDD → two-stage review), matched to stakes. Commit after a task's tests
+  pass; **commit/push only when the user asks.** Co-author trailer:
+  `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
+
+## The commons — read at session start
+
+`00` (`../00-shared-harness/`, repo `physical-learning-commons`) is the portfolio's shared **commons**:
+it harvests cross-project lessons and advertises what each project should adopt. It *reads* this repo but
+never writes to it — adoption is yours to apply (pull model).
+
+**At session start, read:**
+- `../00-shared-harness/BULLETIN.md` — what's newly available + the **Recommended adoptions** (find this
+  project's entry, incl. the `Hardware — 02` note: a floating-gate FPAA as a cheaper conductance-array
+  route than RRAM fab).
+- `../00-shared-harness/synthesis/glossary.md` — shared vocabulary; use these terms.
+
+**Check when relevant:** `../00-shared-harness/synthesis/verdict-registry.md` (portfolio scoreboard;
+your Stage-2 PASS is logged as *half*-co-located), `lessons-ledger.md` (`audit-is-two-axis`,
+`idealized-pass-is-not-realistic-pass`), and `hardware-paths.md`.
+
+**Report back:** when you produce a reusable finding or module, leave it discoverable (a dated
+findings doc) so the commons can harvest it.
