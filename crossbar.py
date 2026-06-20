@@ -93,6 +93,14 @@ def make_read_nonlinearity(a):
     return phi, dphi
 
 
+def make_cocontent(a):
+    """Co-content density s(u) = integral_0^u phi(v) v dv for phi(u)=1+a*u^2, i.e. u^2/2 + a*u^4/4.
+    This is d/dg of the per-edge co-content g*s(dV); the eqprop/coupled-learning local quantity (NOT the
+    dissipated power phi(u)*u^2). a=0 => u^2/2, the linear-resistor case."""
+    a = float(a)
+    return lambda u: 0.5 * np.asarray(u, float) ** 2 + 0.25 * a * np.asarray(u, float) ** 4
+
+
 def null_anchor(topo, X, w_lo, w_hi, phi, dphi, V_drive):
     """All params at the mid-span baseline (no conductance differentiation). Separation ~ 0."""
     w0 = 0.5 * (w_lo + w_hi)
