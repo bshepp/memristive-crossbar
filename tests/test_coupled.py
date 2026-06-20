@@ -3,6 +3,7 @@ import coupled as coup
 import crossbar as cb
 import jacobian as jac
 import task
+import memristor as mem
 
 
 def test_make_cocontent_formula():
@@ -70,3 +71,30 @@ def test_coupled_update_matches_gradient_linear_control():
 def test_coupled_update_matches_gradient_nonlinear():
     # a=0.4: with the co-content quantity, alignment stays near-exact under phi.
     assert _coupled_vs_gradient_cosine(0.4) > 0.9
+
+
+def test_coupled_step_audit_is_fully_local():
+    topo = cb.build_full_diff(4)
+    phi, dphi = cb.make_read_nonlinearity(0.4)
+    X, y = task.parity3_data()
+    rng = np.random.default_rng(0)
+    g = coup.init_conductances(topo, rng, mem.IDEAL)
+    _, audit = coup.coupled_step(topo, g, X, y, phi, dphi, 1.5, mem.IDEAL, rng,
+                                 cb.make_cocontent(0.4), beta=0.1, target=0.3)
+    assert audit["rule"] == "coupled_learning"
+    assert audit["error_site"] == "on_array_local"
+    assert audit["increment_site"] == "physical_pulse"
+
+
+def test_smoke_coupled_learns_symmetry_compatible_task():
+    # y = x1: negation-antisymmetric (odd-net compatible), linearly separable; the fully-local rule
+    # should drive separation positive. Parity-3 OUTCOME is measured by run_bracket, not asserted here.
+    X = np.array([[1 - 2 * ((i >> b) & 1) for b in range(3)] for i in range(8)], float)
+    y = X[:, 0]
+    a = 0.4
+    topo = cb.build_full_diff(6)
+    phi, dphi = cb.make_read_nonlinearity(a)
+    res = coup.train_coupled(topo, X, y, phi, dphi, 1.5, mem.IDEAL, n_epochs=400, seed=0,
+                             target=0.3, beta=0.1, s_fn=cb.make_cocontent(a))
+    assert res["separation"] > 0.0
+    assert res["audit"]["rule"] == "coupled_learning"

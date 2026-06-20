@@ -83,3 +83,44 @@ def coupled_update(topo, g, X, y, phi, dphi, V_drive, s_fn, beta=0.1, target=0.3
         sn = np.asarray(s_fn(Vn[:, a] - Vn[:, b]), float)
         dg[idx] = _SIGMA * float(np.sum(sn - sf)) / beta
     return dg
+
+
+def coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn, beta=0.1, target=0.3):
+    """One full-batch coupled-learning update. dg is the descent direction (sign in _SIGMA), so
+    potentiate where dg>0, depress where dg<0. Same device path as the Manhattan rule."""
+    dg = coupled_update(topo, g, X, y, phi, dphi, V_drive, s_fn, beta=beta, target=target)
+    s = np.sign(dg)
+    g_new = g.copy()
+    pot = s > 0
+    dep = s < 0
+    if np.any(pot):
+        g_new[pot] = apply_pulse(g[pot], +1, cfg, rng)       # physics: programming pulse
+    if np.any(dep):
+        g_new[dep] = apply_pulse(g[dep], -1, cfg, rng)
+    audit = {"rule": "coupled_learning", "error_site": "on_array_local", "increment_site": "physical_pulse"}
+    return g_new, audit
+
+
+def train_coupled(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3, beta=0.1, s_fn=None):
+    """Full-batch coupled-learning training. Records best-so-far and final-state separation. Reported,
+    not asserted. Result keys mirror manhattan.train so run_bracket can treat both rules uniformly."""
+    if s_fn is None:
+        s_fn = make_cocontent(0.4)
+    rng = np.random.default_rng(seed)
+    g = init_conductances(topo, rng, cfg)
+    curve, audit = [], None
+    best_sep = -np.inf
+    best_g = g.copy()
+    for _ in range(n_epochs):
+        g, audit = coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn, beta=beta, target=target)
+        g = apply_drift(g, cfg)
+        np.clip(g, cfg.g_min, cfg.g_max, out=g)
+        ep_sep = separation(forward(topo, g, X, phi, dphi, V_drive), y)
+        curve.append(ep_sep)
+        if ep_sep > best_sep:
+            best_sep = ep_sep
+            best_g = g.copy()
+    sep_mean, _ = evaluate_separation(topo, best_g, X, y, phi, dphi, V_drive, cfg, rng)
+    final_mean, _ = evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng)
+    return {"g": best_g, "separation": float(sep_mean), "final_separation": float(final_mean),
+            "curve": curve, "audit": audit}
