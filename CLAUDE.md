@@ -97,10 +97,16 @@ dependency order:
   a valid, cheap result** — document it, don't force a PASS.
 - **Findings docs keep `Observed` and `Interpretation` strictly separate** (see
   `docs/superpowers/findings/`). Every learning result states who computed the update.
-- **Status:** Stages 0–2 are complete — **Verdict #1 = PASS** (Manhattan in-situ rule learns parity-3,
-  ~24× above the read-noise floor; `manhattan_parity3.json`). Stage 3 (non-ideality ablation, the
-  headline calibration result) and Stage 4 (coupled-learning / eqprop, the *fully* co-located variant)
-  are future work; `coupled.py` and `ablation.py` do not exist yet.
+- **Status:** Stages 0–3 are complete. **Verdict #1 = PASS** (Manhattan in-situ rule learns parity-3,
+  ~24× above the read-noise floor; `manhattan_parity3.json`). **Verdict #2** (Stage 3, the headline
+  calibration result; `ablation.py` → `ablation_parity3.json`,
+  `docs/superpowers/findings/2026-06-19-stage3-ablation-findings.md`): the **binding non-ideality is
+  conductance quantization** (even 64 levels forecloses), then drift and read noise; write noise is
+  benign/helpful and dynamic range tolerant. The device's own read-nonlinearity **suffices at `a ≥ 0.2`**;
+  the explicit **tiled periphery-neuron net** (`periphery.py` + `crossbar.build_tiled_periphery`) adds
+  representability but **not** in-situ learnability under the Manhattan rule. The DE ceiling is replaced by
+  a self-consistent L-BFGS **`jacobian_ceiling`** (= 0.40). Stage 4 (coupled-learning / eqprop, the
+  *fully* co-located variant) is future work; `coupled.py` does not exist yet.
 - **Process:** use the superpowers skills (`brainstorming` → `writing-plans` →
   `subagent-driven-development`/TDD → two-stage review), matched to stakes. Commit after a task's tests
   pass; **commit/push only when the user asks.** Co-author trailer:
