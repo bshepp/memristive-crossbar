@@ -42,3 +42,19 @@ def nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target):
     V0[:, node_p] = 0.5 * target * yv                        # +half-target rail (per pattern)
     V0[:, node_n] = -0.5 * target * yv                       # -half-target rail (symmetric about 0)
     return solve_batched(edges, V0, topo.floating, phi, dphi)
+
+
+def coupled_update(topo, g, X, y, phi, dphi, V_drive, beta=0.1, target=0.3):
+    """Local contrastive update Delta g ~ _SIGMA/beta * sum_patterns[ s_nudged - s_free ], with the
+    per-edge quantity s = phi(dV)*dV^2 (= dP/dg). No CPU gradient; only per-edge voltage drops from the
+    two physical relaxations. Returns the descent update per trainable edge (n_params,)."""
+    Vf = free_voltages(topo, g, X, phi, dphi, V_drive)
+    Vn = nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target)
+    dg = np.zeros(topo.n_params)
+    for (a, b, idx) in topo.param_edges:
+        dVf = Vf[:, a] - Vf[:, b]
+        dVn = Vn[:, a] - Vn[:, b]
+        sf = np.asarray(phi(dVf), float) * dVf ** 2
+        sn = np.asarray(phi(dVn), float) * dVn ** 2
+        dg[idx] = _SIGMA * float(np.sum(sn - sf)) / beta
+    return dg
