@@ -48,26 +48,39 @@ The current forward: inputs clamped at `x·V_drive`, ground at 0 V, hidden + out
 node voltages `V^F`. For each trainable edge `(a, b, idx)`, the free voltage drop is
 `ΔV_idx^F = V^F[:, a] − V^F[:, b]`.
 
-### 2.2 Nudge (physics)
-Add two **weak nudge conductance edges**: `outp → node_p` and `outn → node_n`, where `node_p`, `node_n`
-are two new nodes **clamped per-pattern** at `+½·target·y` and `−½·target·y` (ground at 0 V, so the nudge
-target `V_out → target·y` preserves the net's odd symmetry). Both nudge edges carry conductance `β` (the
-nudge amplitude). Re-solve → `V^N`, hence `ΔV_idx^N`.
+### 2.2 Nudge (physics) — current-injection differential pair
+> **ERRATUM (2026-06-20, verified):** the original §2.2 (weak conductance edges to clamped `±½·target·y`
+> rails) is WRONG — pulling the *absolute* output rails forces the network's **common mode**, not just the
+> differential `V_out` the gradient flows through, giving a coupled update barely correlated with the true
+> gradient (cosine ≈ chance, even on the linear `a=0` control where the theorem demands exactness). The
+> correct nudge is a **differential current-injection pair**. Verified: cosine(coupled Δg, −∂E/∂g) = 0.994
+> at `a=0` and 0.9999 at `a=0.4`.
 
-**No solver modification:** the nudge edges are constant-weight edges exactly like the existing
-output-leak `const_edges` (the solver already applies `phi` to those). The nudged solve is assembled
-ad-hoc in `coupled.py`: take `crossbar.edges_from_params(topo, g)`, append the two nudge edges to two new
-node indices `n_nodes, n_nodes+1`, build a `node_volts` array with those two nodes clamped per-pattern,
-keep `floating = topo.floating`, and call `solve_batched`. The trainable-edge `(a, b)` indices are
-unchanged, so `ΔV` is read off both solves identically. The free phase is the unaugmented solve (no nudge
-edges). (The nudge edges inherit the solver's `phi`, i.e. their effective conductance is `β·phi(ΔV)`
-rather than a pure-Ohmic `β` — a benign approximation that avoids a per-edge `phi` flag in the vendored
-solver; the nudge is a weak perturbation either way.) `target` defaults to `0.3` — the same value the
-Manhattan rule uses — so the bracket is matched.
+Compute the free output `V_out^F = V^F[outp] − V^F[outn]` and the per-pattern error `err = target·y −
+V_out^F`. In the nudged phase, **inject current** `+β·err` at `outp` and `−β·err` at `outn` (a net-zero
+differential pair, so the common mode relaxes freely), leaving all of `topo.floating` floating. Re-solve →
+`V^N`, hence `ΔV_idx^N`. As `β → 0` this is the standard eqprop nudge; the injected current
+`β·err` (computed from the free output) is the `O(β)` form of the self-consistent `β·(target − V_out)`.
 
-### 2.3 Local update (physics)
-Per-edge quantity **`s_idx = phi(ΔV_idx)·ΔV_idx²`** (this is `∂P/∂g`, the dissipated-power sensitivity to
-the *trainable* conductance `g`, since edge power `P = g·phi(ΔV)·ΔV²`). The coupled-learning update is
+**Solver:** the existing `solve_batched` solves `L_g·V = 0` at floating nodes and cannot inject current.
+Add a small `solve_inject(...)` helper **in `coupled.py`** (built on `solver.assemble_laplacian`, so the
+vendored `solver.py` is **not** modified): same batched Newton loop, but the floating-node residual is
+`R = (L_g·V)[floating] − inject[floating]`, solving `L_g·V = inject`. The free phase is `solve_inject` with
+`inject = 0` (identical to the current forward). `target` defaults to `0.3` (matches Manhattan, so the
+bracket is matched).
+
+### 2.3 Local update (physics) — co-content quantity
+> **ERRATUM (2026-06-20, verified):** the original per-edge quantity `phi·ΔV²` (the dissipated *power*'s
+> `∂P/∂g`) is WRONG for eqprop. The gradient comes from the network's **co-content** (the Lyapunov function
+> the Kirchhoff equilibrium extremizes), whose `∂/∂g` is `∫₀^{ΔV} phi(v)·v dv`. Power and co-content agree
+> only up to a constant for a *linear* resistor; under `phi` they differ in a ΔV-dependent way (the source
+> of the non-constant per-edge ratios first observed). Confirmed by the 0.99+ cosine above and by an exact
+> hand-network check.
+
+Per-edge quantity **`s_idx = ∫₀^{ΔV_idx} phi(v)·v dv`** = `½·ΔV_idx² + ¼·a·ΔV_idx⁴` for `phi = 1 + a·u²`
+(`= ∂/∂g` of the edge co-content `g·(½ΔV² + ¼a·ΔV⁴)`). Provided by a new
+`crossbar.make_cocontent(a) -> s_fn(u)` (sibling to `make_read_nonlinearity`), threaded into the coupled
+functions. The coupled-learning update is
 
 ```
 Δg_idx  ∝  σ · (1/β) · [ s_idx^N − s_idx^F ]
@@ -89,8 +102,8 @@ Audit record: `{"rule": "coupled_learning", "error_site": "on_array_local", "inc
 "physical_pulse"}` — **fully co-located**. (Magnitude-proportional pulses are a deliberate non-goal here;
 sign-pulse keeps the audit bracket clean. Future variant.)
 
-**Honesty note on the audit label.** The *simulation* computes the two relaxations and `s = phi·ΔV²` on
-the host CPU. The `on_array_local` claim is about **physical co-locatability**, not where the sim runs:
+**Honesty note on the audit label.** The *simulation* computes the two relaxations and the per-edge
+co-content `s` on the host CPU. The `on_array_local` claim is about **physical co-locatability**, not where the sim runs:
 both relaxations are physical array reads, and `s^N − s^F` is a strictly **local per-edge** quantity that a
 coupled-learning chip computes at the edge (cf. Dillavou's local learning circuit). This is the substantive
 contrast with Manhattan's `output_jacobian`, which is an inherently **global, non-local** computation with
@@ -118,11 +131,12 @@ weaker, noisier signal. The §4 check uses small `β`; training uses a tuned `β
 On a **tiny net** (small `H`, small `β`), compute `Δg_coupled` from the free + nudged solves and compare
 its **direction** to the true loss-gradient descent direction `−∂E/∂g`, where `E = ½(V_out − target·y)²`
 and `∂E/∂g = err @ output_jacobian(...)` (the analytic Jacobian, used **only here**, never in the rule).
-Assert **positive cosine similarity** (and majority per-edge sign agreement) between `Δg_coupled` and
-`−∂E/∂g`. As `β → 0`, coupled learning → the gradient (exact for linear resistor networks; approximate
-under `phi`). This is the finite-difference-style anchor — analogous to Stage 3's `tiled_gradient` check —
-that de-risks the rule before any training run. If alignment is *poor*, that is itself a recorded
-Verdict-#3 finding (coupled learning degrades under the read nonlinearity), not a failure to force away.
+Assert **strong cosine similarity** between `Δg_coupled` and `−∂E/∂g`. With the corrected nudge + quantity
+(§2.2/§2.3) the alignment is **near-exact** — verified cosine **0.994 at `a=0`** (the linear control where
+the theorem demands exactness) and **0.9999 at `a=0.4`** — so the test asserts `cos > 0.9` (and the `a=0`
+case `> 0.95`). This is the finite-difference-style anchor — analogous to Stage 3's `tiled_gradient` check
+— that de-risks the rule before any training run, and it is what exposed the two §2.2/§2.3 errata. A
+low cosine here is a regression, not an acceptable outcome (the gradient correspondence is now established).
 
 The sign `σ` (§2.3) is whatever makes the cosine positive; pin it as a module constant with the check as
 its justification.
