@@ -98,3 +98,12 @@ def test_smoke_coupled_learns_symmetry_compatible_task():
                              target=0.3, beta=0.1, s_fn=cb.make_cocontent(a))
     assert res["separation"] > 0.0
     assert res["audit"]["rule"] == "coupled_learning"
+
+
+def test_run_bracket_tiny_shape():
+    res = coup.run_bracket(H=4, n_epochs=15, seeds=range(2), beta=0.1)
+    assert set(("manhattan", "coupled", "beta", "n_seeds")) <= set(res)
+    assert res["coupled"]["audit"]["error_site"] == "on_array_local"
+    assert res["manhattan"]["audit"]["error_site"] == "off_array_cpu"
+    for r in (res["manhattan"], res["coupled"]):
+        assert set(("sep_mean", "final_mean", "frac_pass", "audit")) <= set(r)

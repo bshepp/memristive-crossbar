@@ -14,6 +14,7 @@ from memristor import apply_pulse, apply_drift, DeviceConfig, IDEAL
 from task import parity3_data, separation, verdict
 from manhattan import init_conductances, evaluate_separation, train
 
+
 # Global sign of the contrastive update (eqprop convention). Set empirically by the Task-2 FD-direction
 # check: the value that makes Delta g align with the descent direction -dE/dg. Derivation suggests -1.
 _SIGMA = -1.0
@@ -124,3 +125,58 @@ def train_coupled(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, tar
     final_mean, _ = evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng)
     return {"g": best_g, "separation": float(sep_mean), "final_separation": float(final_mean),
             "curve": curve, "audit": audit}
+
+
+def _bracket_sweep(train_fn, topo, X, y, phi, dphi, V_drive, cfg, n_epochs, seeds, target, **kw):
+    """Run train_fn over seeds, evaluate each via evaluate_separation, count SNR≥3 PASSes via verdict.
+    Returns {"sep_mean","final_mean","frac_pass","audit"}."""
+    seps, finals, hits = [], [], 0
+    rng = np.random.default_rng(999)
+    audit = None
+    for s in seeds:
+        res = train_fn(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=n_epochs, seed=int(s),
+                       target=target, **kw)
+        audit = res["audit"]
+        finals.append(res["final_separation"])
+        sep, floor = evaluate_separation(topo, res["g"], X, y, phi, dphi, V_drive, cfg, rng)
+        seps.append(sep)
+        if verdict(sep, floor)["status"] == "PASS":
+            hits += 1
+    return {"sep_mean": float(np.mean(seps)), "final_mean": float(np.mean(finals)),
+            "frac_pass": hits / len(list(seps)), "audit": audit}
+
+
+def run_bracket(H=8, a=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), cfg=None, beta=0.1, target=0.3):
+    """Verdict #3: half-co-located Manhattan vs fully-co-located coupled learning on parity-3, matched
+    H/device/epochs/task. Outcome recorded, not asserted."""
+    cfg = DeviceConfig() if cfg is None else cfg
+    X, y = parity3_data()
+    topo = build_full_diff(H)
+    phi, dphi = make_read_nonlinearity(a)
+    s_fn = make_cocontent(a)
+    seeds = list(seeds)
+    man = _bracket_sweep(train, topo, X, y, phi, dphi, V_drive, cfg, n_epochs, seeds, target)
+    cou = _bracket_sweep(train_coupled, topo, X, y, phi, dphi, V_drive, cfg, n_epochs, seeds, target,
+                         beta=beta, s_fn=s_fn)
+    return {"H": H, "a": a, "n_epochs": n_epochs, "n_seeds": len(seeds), "beta": beta,
+            "manhattan": man, "coupled": cou}
+
+
+def main():
+    res = run_bracket()
+    print("=" * 72)
+    print("STAGE 4 -- coupled learning vs Manhattan on parity-3 (Verdict #3, the audit bracket)")
+    print("=" * 72)
+    print(f"{'rule':<12}{'sep_mean':>10}{'final':>10}{'frac_pass':>11}   audit(error_site)")
+    for name in ("manhattan", "coupled"):
+        r = res[name]
+        print(f"{name:<12}{r['sep_mean']:>10.4f}{r['final_mean']:>10.4f}{r['frac_pass']:>11.2f}   "
+              f"{r['audit']['error_site']}")
+    print(f"beta={res['beta']}  n_seeds={res['n_seeds']}  n_epochs={res['n_epochs']}")
+    with open("coupled_parity3.json", "w") as f:
+        json.dump(res, f, indent=2)
+    print("raw numbers -> coupled_parity3.json")
+
+
+if __name__ == "__main__":
+    main()
