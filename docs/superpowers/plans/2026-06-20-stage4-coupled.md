@@ -1,49 +1,57 @@
-# Stage 4 — Coupled learning / equilibrium propagation Implementation Plan
+# Stage 4 — Coupled learning / equilibrium propagation Implementation Plan (corrected)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the fully-co-located coupled-learning (equilibrium-propagation) rule on the differential memristive crossbar and bracket it against the half-co-located Manhattan baseline on parity-3 (Verdict #3).
+> **2026-06-20 correction:** an earlier version of this plan used a conductance-to-rail nudge + a power
+> quantity `phi·ΔV²`; systematic debugging proved both wrong (coupled update ≈ random vs the gradient, even
+> on the linear `a=0` control). This plan uses the **verified** formulation: a **current-injection
+> differential nudge** + the **co-content** quantity `½ΔV²+¼a·ΔV⁴`, which align with the true gradient at
+> cosine **0.994 (a=0)** / **0.9999 (a=0.4)**. See spec §2.2/§2.3 errata.
 
-**Architecture:** Two physical Kirchhoff relaxations on the *existing* `solver.solve_batched` — a free phase (the current forward) and a nudged phase (two weak conductance edges pull the differential output toward the per-pattern target) — and a local per-edge update `Δg ∝ σ/β·Σ_patterns[ s^N − s^F ]` with `s = phi(ΔV)·ΔV²`, applied as one fixed-amplitude `apply_pulse` per edge (same device path as Manhattan). No solver change, no vendoring. The update's correctness is pinned by checking it points down the true loss gradient (`output_jacobian`, used only in that test).
+**Goal:** Build the fully-co-located coupled-learning rule on the differential memristive crossbar and bracket it against the half-co-located Manhattan baseline on parity-3 (Verdict #3).
+
+**Architecture:** Two physical Kirchhoff relaxations — a free phase (the current forward) and a nudged phase (a net-zero current-injection pair pushes the differential output toward the per-pattern target) — and a local per-edge update `Δg ∝ σ/β·Σ_patterns[ s^N − s^F ]` with the co-content `s = ∫₀^{ΔV}phi(v)v dv`, applied as one fixed-amplitude `apply_pulse` per edge (same device path as Manhattan). The current-injection solve is a local `solve_inject` helper (vendored `solver.py` untouched). Correctness is pinned by the update's cosine with the analytic gradient (`output_jacobian`, used only in that test).
 
 **Tech Stack:** Python 3 + NumPy + SciPy + pytest. No new dependencies.
 
 ## Global Constraints
 
-- **Run tests as `python -m pytest` from the project root** (no `conftest.py`; root modules imported directly). Bare `pytest` fails.
-- **Self-containment:** write only inside `02-memristive-crossbar\`. `F:\science-projects\self-assembly` is read-only and **referenced, not imported** (`eqprop_core.py` is a different substrate). Do not touch `00-shared-harness` or siblings `03`–`05`.
-- **House pattern:** small focused modules; functions return numbers/arrays; the driver `main()` prints a table + dumps JSON; one `tests/test_X.py` per source `X.py`.
-- **Record, don't assert, outcomes.** Tests assert *mechanics* + a low-bar smoke only. **Verdict #3 (the audit bracket) is measured and dumped by `run_bracket`/`main`, never asserted.**
-- **Audit (fully co-located):** every coupled result carries `{"rule": "coupled_learning", "error_site": "on_array_local", "increment_site": "physical_pulse"}`. (The contrast with Manhattan is the error site: `off_array_cpu` → `on_array_local`.)
-- **Odd-symmetry (master-spec erratum #1):** the differential net is an ODD function of the input, so the smoke task is the negation-antisymmetric `y = x1`, **NOT** XOR.
-- **No behavior change to existing modules:** do not modify `solver.py`, `crossbar.py`, or `manhattan.py` behavior. `coupled.py` may *import* helpers from them. The 40 existing tests must still pass.
-- **The local quantity is `s = phi(ΔV)·ΔV²`** (= `∂P/∂g`, NOT `g·phi·ΔV²`). The global sign `_SIGMA` is fixed empirically by the Task-2 FD check (start at `-1.0`).
-- **Nudge:** two weak conductance edges (`outp→node_p`, `outn→node_n`) to two new nodes clamped per-pattern at `+½·target·y` and `−½·target·y`; nudge conductance `β` (default 0.1); `target` default 0.3 (matches Manhattan). Nudge edges inherit `phi` (benign).
-- **`jacobian.output_jacobian` is used ONLY in the Task-2 correctness test**, never in the rule.
-- Commit trailer on every commit: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
+- **Run tests as `python -m pytest` from the project root** (no `conftest.py`). Bare `pytest` fails.
+- **Self-containment:** write only inside `02-memristive-crossbar\`. `self-assembly` is read-only and referenced, not imported. Do not touch `00-shared-harness` or siblings `03`–`05`.
+- **House pattern:** small focused modules; driver `main()` prints a table + dumps JSON; one `tests/test_X.py` per source `X.py`.
+- **Record, don't assert, outcomes.** Tests assert *mechanics* + a low-bar smoke only. **Verdict #3 is measured/dumped by `run_bracket`/`main`, never asserted.**
+- **Audit (fully co-located):** every coupled result carries `{"rule": "coupled_learning", "error_site": "on_array_local", "increment_site": "physical_pulse"}`.
+- **Odd-symmetry (erratum #1):** the net is ODD; the smoke task is `y = x1`, **NOT** XOR.
+- **Vendored `solver.py` is NOT modified.** Current injection lives in `coupled.solve_inject`, built on `solver.assemble_laplacian`.
+- **The nudge is a current-injection differential pair:** `inject[outp] = +β·err`, `inject[outn] = −β·err`, where `err = target·y − V_out^F` (from the free solve). Net-zero so the common mode relaxes freely.
+- **The local quantity is the co-content** `s(u) = ∫₀^u phi(v)v dv = ½u² + ¼a·u⁴` (from `crossbar.make_cocontent(a)`), NOT the power `phi·u²`.
+- **`_SIGMA = -1.0`** (verified: makes `coupled_update` return the descent direction; `cos(dg, −∂E/∂g) > 0`).
+- **`output_jacobian` is used ONLY in the Task-2 correctness test**, never in the rule.
+- Commit trailer: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
 
 ## File Structure
 
-- **`coupled.py`** (create) — the whole rule + driver: `free_voltages`, `nudged_solve`, `coupled_update`, `coupled_step`, `train_coupled`, `run_bracket`, `main`, and the module constant `_SIGMA`.
-- **`tests/test_coupled.py`** (create) — nudge-changes-equilibrium, the FD-direction correctness anchor, the audit record, the `y=x1` smoke, and a tiny `run_bracket` shape test.
-- **`coupled_parity3.json`** (driver output, committed in Task 5).
-- **`docs/superpowers/findings/2026-06-20-stage4-coupled-findings.md`** (Task 5).
-
-No other files change.
+- **`crossbar.py`** (modify, additive) — add `make_cocontent(a)`.
+- **`coupled.py`** (create) — `solve_inject`, `free_voltages`, `nudged_solve` (injection), `coupled_update` (co-content), `coupled_step`, `train_coupled`, `run_bracket`, `main`, constant `_SIGMA`.
+- **`tests/test_coupled.py`** (create) — the relaxation/nudge tests, the FD-direction anchor (a=0 and a=0.4), the audit, the `y=x1` smoke, the bracket shape test.
+- **`coupled_parity3.json`** + **`docs/superpowers/findings/2026-06-20-stage4-coupled-findings.md`** (Task 5).
 
 ---
 
-## Task 1: Free and nudged relaxations
+## Task 1: Co-content, current-injection solve, and the two relaxations
 
 **Files:**
-- Create: `coupled.py` (module docstring + imports + `free_voltages` + `nudged_solve`)
+- Modify: `crossbar.py` (add `make_cocontent`)
+- Create: `coupled.py` (docstring + imports + `_SIGMA` + `solve_inject` + `free_voltages` + `nudged_solve`)
 - Test: `tests/test_coupled.py` (create)
 
 **Interfaces:**
-- Consumes: `solver.solve_batched(edges, node_volts, floating, phi, dphi)`; `crossbar.edges_from_params(topo, g)`, `crossbar.assemble_node_volts(topo, X, V_drive)`; `topo.n_nodes`, `topo.floating`, `topo.readout` (= `(outp, outn)` for `build_full_diff`).
+- Consumes: `solver.assemble_laplacian`, `solver.solve_batched`; `crossbar.edges_from_params`, `crossbar.assemble_node_volts`, `crossbar.forward`, `crossbar.make_read_nonlinearity`; `topo.n_nodes/.floating/.readout=(outp,outn)`.
 - Produces:
-  - `free_voltages(topo, g, X, phi, dphi, V_drive) -> V (P, n_nodes)`.
-  - `nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target) -> V (P, n_nodes+2)` — the last two columns are the clamped target rails; trainable-edge `(a,b)` indices are `< n_nodes` and read identically from both solves.
+  - `crossbar.make_cocontent(a) -> s_fn(u)` where `s_fn(u) = 0.5*u**2 + 0.25*a*u**4`.
+  - `coupled.solve_inject(edges, node_volts, floating, phi, dphi, inject, max_iter=60, tol=1e-11) -> V (P,n)` — `solve_batched` + current injection (`L_g·V = inject` at floating nodes).
+  - `coupled.free_voltages(topo, g, X, phi, dphi, V_drive) -> V (P,n_nodes)`.
+  - `coupled.nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target, Vf=None) -> V (P,n_nodes)` — injection nudge; `beta=0` reproduces the free solve.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -55,13 +63,17 @@ import crossbar as cb
 import task
 
 
+def test_make_cocontent_formula():
+    s = cb.make_cocontent(0.4)
+    assert np.isclose(s(2.0), 0.5 * 4 + 0.25 * 0.4 * 16)   # 2 + 1.6 = 3.6
+    assert np.isclose(cb.make_cocontent(0.0)(3.0), 4.5)    # a=0 -> u^2/2
+
+
 def test_free_voltages_match_forward_readout():
     topo = cb.build_full_diff(4)
     phi, dphi = cb.make_read_nonlinearity(0.4)
     X, y = task.parity3_data()
-    rng = np.random.default_rng(0)
-    g = 0.5 * (0.1 + 10.0) + 0.02 * (10.0 - 0.1) * rng.normal(size=topo.n_params)
-    g = np.clip(g, 0.1, 10.0)
+    g = np.clip(5.0 + 0.5 * np.random.default_rng(0).normal(size=topo.n_params), 0.1, 10.0)
     V = coup.free_voltages(topo, g, X, phi, dphi, 1.5)
     outp, outn = topo.readout
     assert np.allclose(V[:, outp] - V[:, outn], cb.forward(topo, g, X, phi, dphi, 1.5))
@@ -74,7 +86,7 @@ def test_nudge_zero_beta_reproduces_free():
     g = np.full(topo.n_params, 1.0)
     Vf = coup.free_voltages(topo, g, X, phi, dphi, 1.5)
     Vn0 = coup.nudged_solve(topo, g, X, y, phi, dphi, 1.5, beta=0.0, target=0.3)
-    assert np.allclose(Vn0[:, :topo.n_nodes], Vf, atol=1e-9)
+    assert np.allclose(Vn0, Vf, atol=1e-9)
 
 
 def test_nudge_pulls_output_toward_target():
@@ -84,79 +96,118 @@ def test_nudge_pulls_output_toward_target():
     g = np.full(topo.n_params, 1.0)
     outp, outn = topo.readout
     Vf = coup.free_voltages(topo, g, X, phi, dphi, 1.5)
-    Vn = coup.nudged_solve(topo, g, X, y, phi, dphi, 1.5, beta=0.5, target=0.3)
-    vout_f = Vf[:, outp] - Vf[:, outn]
-    vout_n = Vn[:, outp] - Vn[:, outn]
+    Vn = coup.nudged_solve(topo, g, X, y, phi, dphi, 1.5, beta=0.3, target=0.3)
     t = 0.3 * y
-    # nudged output is closer to the per-pattern target than the free output (where they differ)
-    moved = ~np.isclose(vout_f, t)
-    assert np.all(np.abs(vout_n - t)[moved] <= np.abs(vout_f - t)[moved] + 1e-9)
+    vf = Vf[:, outp] - Vf[:, outn]
+    vn = Vn[:, outp] - Vn[:, outn]
+    moved = ~np.isclose(vf, t)
+    assert np.all(np.abs(vn - t)[moved] <= np.abs(vf - t)[moved] + 1e-9)
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `python -m pytest tests/test_coupled.py -q`
-Expected: FAIL with `ModuleNotFoundError: No module named 'coupled'`.
+Expected: FAIL — first `AttributeError: module 'crossbar' has no attribute 'make_cocontent'`, then `ModuleNotFoundError: No module named 'coupled'` once make_cocontent exists.
 
-- [ ] **Step 3: Implement the top of `coupled.py`**
+- [ ] **Step 3a: Add `make_cocontent` to `crossbar.py`**
+
+Append after `make_read_nonlinearity`:
+
+```python
+def make_cocontent(a):
+    """Co-content density s(u) = integral_0^u phi(v) v dv for phi(u)=1+a*u^2, i.e. u^2/2 + a*u^4/4.
+    This is d/dg of the per-edge co-content g*s(dV); the eqprop/coupled-learning local quantity (NOT the
+    dissipated power phi(u)*u^2). a=0 => u^2/2, the linear-resistor case."""
+    a = float(a)
+    return lambda u: 0.5 * np.asarray(u, float) ** 2 + 0.25 * a * np.asarray(u, float) ** 4
+```
+
+- [ ] **Step 3b: Implement the top of `coupled.py`**
 
 ```python
 """Coupled learning / equilibrium propagation on the differential memristive crossbar -- the FULLY
-co-located rule (Verdict #3). Two physical Kirchhoff relaxations (free + output-nudged) on the existing
-solver give a LOCAL per-edge update Delta g ~ (1/beta)(s_nudged - s_free), s = phi(dV)*dV^2; no CPU
-gradient is used. Bracketed against the half-co-located Manhattan rule. Outcomes recorded, not asserted.
-See docs/superpowers/specs/2026-06-19-stage4-coupled-design.md."""
+co-located rule (Verdict #3). Two physical Kirchhoff relaxations -- free, and output-nudged by a net-zero
+current-injection pair -- give a LOCAL per-edge update Delta g ~ (1/beta)(s_nudged - s_free), with the
+co-content s = integral_0^dV phi(v) v dv; no CPU gradient is used. Bracketed against the half-co-located
+Manhattan rule. Outcomes recorded, not asserted. See docs/superpowers/specs/2026-06-19-stage4-coupled-design.md."""
 import json
 
 import numpy as np
 
-from crossbar import edges_from_params, assemble_node_volts, forward, build_full_diff, make_read_nonlinearity
-from solver import solve_batched
+from crossbar import (edges_from_params, assemble_node_volts, forward, build_full_diff,
+                      make_read_nonlinearity, make_cocontent)
+from solver import assemble_laplacian, solve_batched
 from memristor import apply_pulse, apply_drift, DeviceConfig, IDEAL
 from task import parity3_data, separation, verdict
 from manhattan import init_conductances, evaluate_separation, train
 
-# Global sign of the contrastive update (eqprop convention). Set empirically by the Task-2 FD-direction
-# check: the value that makes Delta g align with the descent direction -dE/dg. Derivation suggests -1.
+# Verified by the Task-2 FD-direction check: -1 makes coupled_update return the DESCENT direction
+# (cos(dg, -dE/dg) > 0). See spec section 4.
 _SIGMA = -1.0
 
 
+def solve_inject(edges, node_volts, floating, phi, dphi, inject, max_iter=60, tol=1e-11):
+    """Batched Newton Kirchhoff solve WITH current injection: solves L_g(V)*V = inject at floating nodes
+    (vs = 0 in solve_batched). `inject` is (P, n), nonzero only at nudged output nodes. Built on
+    assemble_laplacian so the vendored solver.py is untouched."""
+    V = np.array(node_volts, float)
+    P, n = V.shape
+    fset = set(int(i) for i in floating)
+    fidx = np.array(sorted(fset), int)
+    fixed = np.array([i for i in range(n) if i not in fset], int)
+    V[:, fidx] = 0.0
+    L0 = assemble_laplacian(edges, V, lambda u, w: np.full(u.shape, float(w)))
+    Lff0 = L0[:, fidx[:, None], fidx[None, :]]
+    Lfb0 = L0[:, fidx[:, None], fixed[None, :]]
+    rhs0 = inject[:, fidx] - np.einsum('pij,pj->pi', Lfb0, V[:, fixed])
+    V[:, fidx] = np.linalg.solve(Lff0, rhs0[..., None])[..., 0]
+    g_fn = lambda u, w: float(w) * np.asarray(phi(u), float)
+    gdyn = lambda u, w: float(w) * (np.asarray(phi(u), float) + u * np.asarray(dphi(u), float))
+    last = np.inf
+    for _ in range(max_iter):
+        R = np.einsum('pij,pj->pi', assemble_laplacian(edges, V, g_fn), V)[:, fidx] - inject[:, fidx]
+        last = float(np.max(np.abs(R)))
+        if last < tol:
+            return V
+        Jff = assemble_laplacian(edges, V, gdyn)[:, fidx[:, None], fidx[None, :]]
+        V[:, fidx] += np.linalg.solve(Jff, (-R)[..., None])[..., 0]
+    raise RuntimeError(f"solve_inject did not converge in {max_iter} iters (max|residual|={last:.2e})")
+
+
 def free_voltages(topo, g, X, phi, dphi, V_drive):
-    """Free-phase equilibrium node voltages (inputs clamped, hidden+outputs floating) -- the same solve
-    as crossbar.forward, returning ALL node voltages (P, n_nodes)."""
+    """Free-phase equilibrium node voltages (inputs clamped, hidden+outputs floating) -- same solve as
+    crossbar.forward, returning ALL node voltages (P, n_nodes)."""
     edges = edges_from_params(topo, g)
     V0 = assemble_node_volts(topo, X, V_drive)
     return solve_batched(edges, V0, topo.floating, phi, dphi)
 
 
-def nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target):
-    """Nudged-phase equilibrium: two weak conductance edges (beta) pull the differential output toward
-    the per-pattern target. Adds two clamped target rails as new nodes n_nodes, n_nodes+1; returns
-    (P, n_nodes+2). Trainable-edge (a,b) indices are < n_nodes, read identically from free and nudged."""
+def nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target, Vf=None):
+    """Nudged-phase equilibrium via a net-zero current-injection pair: +beta*err at outp, -beta*err at
+    outn, err = target*y - V_out_free (so the common mode relaxes freely). beta=0 -> the free solve."""
     outp, outn = topo.readout
-    n = topo.n_nodes
-    node_p, node_n = n, n + 1
-    edges = edges_from_params(topo, g) + [(outp, node_p, float(beta)), (outn, node_n, float(beta))]
+    if Vf is None:
+        Vf = free_voltages(topo, g, X, phi, dphi, V_drive)
     X = np.asarray(X, float)
-    P = X.shape[0]
-    V0 = np.full((P, n + 2), np.nan)
-    V0[:, :n] = assemble_node_volts(topo, X, V_drive)        # inputs/ground clamped, hidden+out = nan
-    yv = np.asarray(y, float)
-    V0[:, node_p] = 0.5 * target * yv                        # +half-target rail (per pattern)
-    V0[:, node_n] = -0.5 * target * yv                       # -half-target rail (symmetric about 0)
-    return solve_batched(edges, V0, topo.floating, phi, dphi)
+    err = float_target = np.asarray(target, float) * np.asarray(y, float) - (Vf[:, outp] - Vf[:, outn])
+    edges = edges_from_params(topo, g)
+    V0 = assemble_node_volts(topo, X, V_drive)
+    inject = np.zeros((X.shape[0], topo.n_nodes))
+    inject[:, outp] = beta * err
+    inject[:, outn] = -beta * err
+    return solve_inject(edges, V0, topo.floating, phi, dphi, inject)
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `python -m pytest tests/test_coupled.py -q`
-Expected: PASS (3 tests).
+Expected: PASS (4 tests). Then run the full suite once (`python -m pytest -q`) to confirm no regressions.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add coupled.py tests/test_coupled.py
-git commit -m "$(printf 'Add free + nudged Kirchhoff relaxations (Stage 4a)\n\nReuses solve_batched unmodified; nudge = two weak conductance edges to\nclamped per-pattern target rails. beta=0 reproduces the free solve.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
+git add crossbar.py coupled.py tests/test_coupled.py
+git commit -m "$(printf 'Add co-content + current-injection relaxations (Stage 4a, corrected)\n\nmake_cocontent (eqprop local quantity); solve_inject (current injection on\nassemble_laplacian, solver.py untouched); free + injection-nudge solves.\nbeta=0 reproduces the free solve.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
 ```
 
 ---
@@ -165,77 +216,77 @@ git commit -m "$(printf 'Add free + nudged Kirchhoff relaxations (Stage 4a)\n\nR
 
 **Files:**
 - Modify: `coupled.py` (add `coupled_update`)
-- Test: `tests/test_coupled.py` (add the FD-direction check — the crux)
+- Test: `tests/test_coupled.py` (add the FD-direction checks at a=0 and a=0.4 — the crux)
 
 **Interfaces:**
-- Consumes: `free_voltages`, `nudged_solve`, `_SIGMA`, `topo.param_edges` (list of `(a, b, idx)`); in the test only, `jacobian.output_jacobian`.
-- Produces: `coupled_update(topo, g, X, y, phi, dphi, V_drive, beta=0.1, target=0.3) -> dg (n_params,)` — the per-edge descent update `_SIGMA/beta · Σ_patterns[ s^N − s^F ]`, `s = phi(ΔV)·ΔV²`. Same call shape as a Manhattan-style update so it drops into the training loop.
+- Consumes: `free_voltages`, `nudged_solve`, `_SIGMA`, `topo.param_edges`; in the test only, `jacobian.output_jacobian`, `crossbar.make_cocontent`.
+- Produces: `coupled_update(topo, g, X, y, phi, dphi, V_drive, s_fn, beta=0.1, target=0.3) -> dg (n_params,)` — the descent update `_SIGMA/beta · Σ_patterns[ s_fn(ΔV^N) − s_fn(ΔV^F) ]` per trainable edge. `s_fn` is the co-content from `make_cocontent(a)`.
 
-- [ ] **Step 1: Write the failing test (the correctness anchor)**
+- [ ] **Step 1: Write the failing tests (the correctness anchor)**
 
 ```python
 # add to tests/test_coupled.py
 import jacobian as jac
 
 
-def test_coupled_update_points_down_the_loss_gradient():
-    # On a tiny net, the locally-computed coupled update must align with the TRUE descent
-    # direction -dE/dg (E = 1/2 sum (V_out - target*y)^2). output_jacobian is used ONLY here.
+def _cos(u, v):
+    return float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-12))
+
+
+def _coupled_vs_gradient_cosine(a, beta=0.05):
     topo = cb.build_full_diff(3)
-    phi, dphi = cb.make_read_nonlinearity(0.4)
+    phi, dphi = cb.make_read_nonlinearity(a)
+    s_fn = cb.make_cocontent(a)
     X, y = task.parity3_data()
-    rng = np.random.default_rng(0)
-    g = np.clip(5.0 + 0.5 * rng.normal(size=topo.n_params), 0.1, 10.0)
-    beta, target = 0.05, 0.3
-    dg = coup.coupled_update(topo, g, X, y, phi, dphi, 1.5, beta=beta, target=target)
+    g = np.clip(5.0 + 0.5 * np.random.default_rng(0).normal(size=topo.n_params), 0.1, 10.0)
+    dg = coup.coupled_update(topo, g, X, y, phi, dphi, 1.5, s_fn, beta=beta, target=0.3)
     out = cb.forward(topo, g, X, phi, dphi, 1.5)
-    gradE = (out - target * y) @ jac.output_jacobian(topo, g, X, phi, dphi, 1.5)
-    descent = -gradE
-    cos = float(dg @ descent / (np.linalg.norm(dg) * np.linalg.norm(descent) + 1e-12))
-    assert cos > 0.3            # a correct impl aligns strongly; (0,0.3) => investigate, do NOT lower
+    descent = -((out - 0.3 * y) @ jac.output_jacobian(topo, g, X, phi, dphi, 1.5))
+    return _cos(dg, descent)
+
+
+def test_coupled_update_matches_gradient_linear_control():
+    # a=0: linear resistor net, coupled learning is theorem-exact => near-perfect alignment.
+    assert _coupled_vs_gradient_cosine(0.0) > 0.95
+
+
+def test_coupled_update_matches_gradient_nonlinear():
+    # a=0.4: with the co-content quantity, alignment stays near-exact under phi.
+    assert _coupled_vs_gradient_cosine(0.4) > 0.9
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run tests to verify they fail**
 
-Run: `python -m pytest tests/test_coupled.py::test_coupled_update_points_down_the_loss_gradient -q`
+Run: `python -m pytest tests/test_coupled.py -q -k gradient`
 Expected: FAIL with `AttributeError: module 'coupled' has no attribute 'coupled_update'`.
 
 - [ ] **Step 3: Implement `coupled_update`**
 
 ```python
-def coupled_update(topo, g, X, y, phi, dphi, V_drive, beta=0.1, target=0.3):
-    """Local contrastive update Delta g ~ _SIGMA/beta * sum_patterns[ s_nudged - s_free ], with the
-    per-edge quantity s = phi(dV)*dV^2 (= dP/dg). No CPU gradient; only per-edge voltage drops from the
-    two physical relaxations. Returns the descent update per trainable edge (n_params,)."""
+def coupled_update(topo, g, X, y, phi, dphi, V_drive, s_fn, beta=0.1, target=0.3):
+    """Local contrastive update Delta g = _SIGMA/beta * sum_patterns[ s_fn(dV_nudged) - s_fn(dV_free) ]
+    per trainable edge, with s_fn the co-content density (make_cocontent). Returns the DESCENT direction
+    (n_params,). No CPU gradient -- only per-edge voltage drops from the two physical relaxations."""
     Vf = free_voltages(topo, g, X, phi, dphi, V_drive)
-    Vn = nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target)
+    Vn = nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target, Vf=Vf)
     dg = np.zeros(topo.n_params)
     for (a, b, idx) in topo.param_edges:
-        dVf = Vf[:, a] - Vf[:, b]
-        dVn = Vn[:, a] - Vn[:, b]
-        sf = np.asarray(phi(dVf), float) * dVf ** 2
-        sn = np.asarray(phi(dVn), float) * dVn ** 2
+        sf = np.asarray(s_fn(Vf[:, a] - Vf[:, b]), float)
+        sn = np.asarray(s_fn(Vn[:, a] - Vn[:, b]), float)
         dg[idx] = _SIGMA * float(np.sum(sn - sf)) / beta
     return dg
 ```
 
-- [ ] **Step 4: Run the test; determine `_SIGMA`**
+- [ ] **Step 4: Run the tests**
 
-Run: `python -m pytest tests/test_coupled.py::test_coupled_update_points_down_the_loss_gradient -q`
-Expected: PASS with `_SIGMA = -1.0`.
-**If it FAILS with a strongly NEGATIVE cosine** (≈ the same magnitude, opposite sign): the eqprop sign
-convention is the other way — set `_SIGMA = +1.0` and re-run; it should pass. This is the one empirical
-detail; the sign is whichever makes the local rule descend the loss.
-**If the cosine is small and positive (0 < cos ≤ 0.3):** do NOT lower the threshold. Report
-`DONE_WITH_CONCERNS` with the measured cosine at `beta=0.05` and `beta=0.01` (it should rise as `beta`
-shrinks) — it may be a real finding that coupled learning aligns only weakly under the read nonlinearity,
-which the controller will adjudicate.
+Run: `python -m pytest tests/test_coupled.py -q -k gradient`
+Expected: PASS — `a=0` cosine > 0.95, `a=0.4` cosine > 0.9 (the verified values are 0.994 / 0.9999). Then run the full suite. **If either cosine is low, that is a regression — do NOT lower the threshold; the gradient correspondence is established. Re-check the nudge sign/injection and the s_fn.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add coupled.py tests/test_coupled.py
-git commit -m "$(printf 'Add local coupled-learning update + FD-direction anchor (Stage 4a)\n\nDelta g ~ sigma/beta * sum(s_nudged - s_free), s = phi*dV^2. Verified to\npoint down the true loss gradient (cosine vs -dE/dg). No CPU gradient in\nthe rule; output_jacobian used only in the test.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
+git commit -m "$(printf 'Add coupled-learning update + FD-direction anchor (Stage 4a, corrected)\n\nDelta g = sigma/beta * sum(s_nudged - s_free), s = co-content. Verified to\nalign with -dE/dg at cos 0.994 (a=0 control) / 0.9999 (a=0.4). No CPU\ngradient in the rule; output_jacobian used only in the test.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
 ```
 
 ---
@@ -247,10 +298,10 @@ git commit -m "$(printf 'Add local coupled-learning update + FD-direction anchor
 - Test: `tests/test_coupled.py` (add audit + `y=x1` smoke)
 
 **Interfaces:**
-- Consumes: `coupled_update`; `memristor.apply_pulse`, `memristor.apply_drift`; `manhattan.init_conductances`, `manhattan.evaluate_separation`; `crossbar.forward`, `task.separation`.
+- Consumes: `coupled_update`; `memristor.apply_pulse/apply_drift`; `manhattan.init_conductances/evaluate_separation`; `crossbar.forward/make_cocontent`; `task.separation`.
 - Produces:
-  - `coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, beta=0.1, target=0.3) -> (g_new, audit)`.
-  - `train_coupled(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3, beta=0.1) -> {"g","separation","final_separation","curve","audit"}` — same result keys as `manhattan.train` so `run_bracket` can treat both uniformly.
+  - `coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn, beta=0.1, target=0.3) -> (g_new, audit)`.
+  - `train_coupled(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3, beta=0.1, s_fn=None) -> {"g","separation","final_separation","curve","audit"}` (same result keys as `manhattan.train`; `s_fn` defaults to `make_cocontent(0.4)` only as a safety fallback — callers pass the `s_fn` matching their `a`).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -265,20 +316,23 @@ def test_coupled_step_audit_is_fully_local():
     X, y = task.parity3_data()
     rng = np.random.default_rng(0)
     g = coup.init_conductances(topo, rng, mem.IDEAL)
-    _, audit = coup.coupled_step(topo, g, X, y, phi, dphi, 1.5, mem.IDEAL, rng, beta=0.1, target=0.3)
+    _, audit = coup.coupled_step(topo, g, X, y, phi, dphi, 1.5, mem.IDEAL, rng,
+                                 cb.make_cocontent(0.4), beta=0.1, target=0.3)
     assert audit["rule"] == "coupled_learning"
     assert audit["error_site"] == "on_array_local"
     assert audit["increment_site"] == "physical_pulse"
 
 
 def test_smoke_coupled_learns_symmetry_compatible_task():
-    # y = x1 is negation-antisymmetric (odd-net compatible) and linearly separable; the fully-local rule
+    # y = x1: negation-antisymmetric (odd-net compatible), linearly separable; the fully-local rule
     # should drive separation positive. Parity-3 OUTCOME is measured by run_bracket, not asserted here.
     X = np.array([[1 - 2 * ((i >> b) & 1) for b in range(3)] for i in range(8)], float)
     y = X[:, 0]
+    a = 0.4
     topo = cb.build_full_diff(6)
-    phi, dphi = cb.make_read_nonlinearity(0.4)
-    res = coup.train_coupled(topo, X, y, phi, dphi, 1.5, mem.IDEAL, n_epochs=400, seed=0, target=0.3, beta=0.1)
+    phi, dphi = cb.make_read_nonlinearity(a)
+    res = coup.train_coupled(topo, X, y, phi, dphi, 1.5, mem.IDEAL, n_epochs=400, seed=0,
+                             target=0.3, beta=0.1, s_fn=cb.make_cocontent(a))
     assert res["separation"] > 0.0
     assert res["audit"]["rule"] == "coupled_learning"
 ```
@@ -291,10 +345,10 @@ Expected: FAIL with `AttributeError: module 'coupled' has no attribute 'coupled_
 - [ ] **Step 3: Implement `coupled_step` and `train_coupled`**
 
 ```python
-def coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, beta=0.1, target=0.3):
-    """One full-batch coupled-learning update. dg is already the descent direction (sign baked in via
-    _SIGMA), so potentiate where dg>0, depress where dg<0. Same device path as the Manhattan rule."""
-    dg = coupled_update(topo, g, X, y, phi, dphi, V_drive, beta=beta, target=target)
+def coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn, beta=0.1, target=0.3):
+    """One full-batch coupled-learning update. dg is the descent direction (sign in _SIGMA), so
+    potentiate where dg>0, depress where dg<0. Same device path as the Manhattan rule."""
+    dg = coupled_update(topo, g, X, y, phi, dphi, V_drive, s_fn, beta=beta, target=target)
     s = np.sign(dg)
     g_new = g.copy()
     pot = s > 0
@@ -307,16 +361,18 @@ def coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, beta=0.1, target=0
     return g_new, audit
 
 
-def train_coupled(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3, beta=0.1):
+def train_coupled(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3, beta=0.1, s_fn=None):
     """Full-batch coupled-learning training. Records best-so-far and final-state separation. Reported,
     not asserted. Result keys mirror manhattan.train so run_bracket can treat both rules uniformly."""
+    if s_fn is None:
+        s_fn = make_cocontent(0.4)
     rng = np.random.default_rng(seed)
     g = init_conductances(topo, rng, cfg)
     curve, audit = [], None
     best_sep = -np.inf
     best_g = g.copy()
     for _ in range(n_epochs):
-        g, audit = coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, beta=beta, target=target)
+        g, audit = coupled_step(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn, beta=beta, target=target)
         g = apply_drift(g, cfg)
         np.clip(g, cfg.g_min, cfg.g_max, out=g)
         ep_sep = separation(forward(topo, g, X, phi, dphi, V_drive), y)
@@ -333,13 +389,13 @@ def train_coupled(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, tar
 - [ ] **Step 4: Run the tests**
 
 Run: `python -m pytest tests/test_coupled.py -q`
-Expected: PASS (all coupled tests). If the smoke's `separation > 0` is flaky, raise `n_epochs` to 800 — do not lower the `> 0.0` bar.
+Expected: PASS. If the smoke's `separation > 0` is flaky, raise `n_epochs` to 800 — do not lower the `> 0.0` bar.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add coupled.py tests/test_coupled.py
-git commit -m "$(printf 'Add coupled_step + train_coupled + audit/smoke (Stage 4a)\n\nSign-pulse application via the same apply_pulse as Manhattan; fully-local\naudit. Smoke (y=x1) learns; result keys mirror manhattan.train.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
+git commit -m "$(printf 'Add coupled_step + train_coupled + audit/smoke (Stage 4a, corrected)\n\nSign-pulse application via the same apply_pulse as Manhattan; fully-local\naudit; s_fn (co-content) threaded. Smoke (y=x1) learns.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
 ```
 
 ---
@@ -351,8 +407,8 @@ git commit -m "$(printf 'Add coupled_step + train_coupled + audit/smoke (Stage 4
 - Test: `tests/test_coupled.py` (tiny shape test)
 
 **Interfaces:**
-- Consumes: `train_coupled`, `manhattan.train`, `manhattan.evaluate_separation`, `task.verdict`, `crossbar.build_full_diff`/`make_read_nonlinearity`, `memristor.DeviceConfig`.
-- Produces: `run_bracket(H=8, a=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), cfg=None, beta=0.1, target=0.3) -> dict` with keys `{"H","a","n_epochs","n_seeds","beta","manhattan","coupled"}`, where each of `manhattan`/`coupled` is `{"sep_mean","final_mean","frac_pass","audit"}`. `main()` prints a table and dumps `coupled_parity3.json`.
+- Consumes: `train_coupled`, `manhattan.train`, `manhattan.evaluate_separation`, `task.verdict`, `crossbar.build_full_diff/make_read_nonlinearity/make_cocontent`, `memristor.DeviceConfig`.
+- Produces: `run_bracket(H=8, a=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), cfg=None, beta=0.1, target=0.3) -> dict` with keys `{"H","a","n_epochs","n_seeds","beta","manhattan","coupled"}`, each rule entry `{"sep_mean","final_mean","frac_pass","audit"}`. `main()` prints a table + dumps `coupled_parity3.json`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -399,10 +455,11 @@ def run_bracket(H=8, a=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), cfg=None
     X, y = parity3_data()
     topo = build_full_diff(H)
     phi, dphi = make_read_nonlinearity(a)
+    s_fn = make_cocontent(a)
     seeds = list(seeds)
     man = _bracket_sweep(train, topo, X, y, phi, dphi, V_drive, cfg, n_epochs, seeds, target)
     cou = _bracket_sweep(train_coupled, topo, X, y, phi, dphi, V_drive, cfg, n_epochs, seeds, target,
-                         beta=beta)
+                         beta=beta, s_fn=s_fn)
     return {"H": H, "a": a, "n_epochs": n_epochs, "n_seeds": len(seeds), "beta": beta,
             "manhattan": man, "coupled": cou}
 
@@ -432,13 +489,13 @@ if __name__ == "__main__":
 Run: `python -m pytest tests/test_coupled.py -q`
 Expected: PASS.
 Run: `python -m pytest -q`
-Expected: PASS (all modules; the 40 existing tests + the new `test_coupled.py`). Suite stays well under ~2 min.
+Expected: PASS (all modules). Suite stays well under ~2 min.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add coupled.py tests/test_coupled.py
-git commit -m "$(printf 'Add Stage-4 bracket driver (Verdict #3)\n\nrun_bracket + main(): half-co-located Manhattan vs fully-co-located\ncoupled learning on parity-3, matched everything -> coupled_parity3.json.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
+git commit -m "$(printf 'Add Stage-4 bracket driver (Verdict #3)\n\nrun_bracket + main(): half-co-located Manhattan vs fully-co-located\ncoupled learning on parity-3 -> coupled_parity3.json.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
 ```
 
 ---
@@ -446,7 +503,7 @@ git commit -m "$(printf 'Add Stage-4 bracket driver (Verdict #3)\n\nrun_bracket 
 ## Task 5: Run the bracket, record Verdict #3
 
 **Files:**
-- Create: `coupled_parity3.json` (driver output)
+- Create: `coupled_parity3.json`
 - Create: `docs/superpowers/findings/2026-06-20-stage4-coupled-findings.md`
 - Possibly modify: `coupled.py` (`beta` default only, if tuning is needed)
 
@@ -455,17 +512,17 @@ Measurement + reporting; no outcome is asserted.
 - [ ] **Step 1: Run the full driver**
 
 Run: `python coupled.py`
-Expected: prints the bracket table; writes `coupled_parity3.json`. Runtime is a few minutes (two rules × 10 seeds × 300 epochs; coupled does two solves per epoch, so it is ~2–3× a Manhattan run).
+Expected: prints the bracket table; writes `coupled_parity3.json`. Runtime a few minutes (coupled does two solves/epoch, ~2–3× a Manhattan run).
 
 - [ ] **Step 2: Sanity-check / tune `beta`**
 
-Open `coupled_parity3.json`. The coupled `frac_pass`/`sep_mean` should be a sensible bracket of Manhattan (it may match, trail, or — if `phi` degrades the contrastive gradient — foreclose). If coupled separation is ~0 or negative across all seeds, try `beta` ∈ {0.05, 0.2, 0.5} (re-run `python coupled.py` after editing the `run_bracket`/`main` default), since the nudge amplitude trades signal strength against gradient fidelity. Record the chosen `beta` (the JSON already dumps it). Do NOT tune to force a PASS — report whatever it is.
+Open `coupled_parity3.json`. Coupled `frac_pass`/`sep_mean` should be a sensible bracket of Manhattan (it may match, trail, or — if the sign-pulse discards too much magnitude — trail). If coupled separation is ~0 across seeds, try `beta` ∈ {0.05, 0.2, 0.5} (re-run after editing the `run_bracket`/`main` default). Record the chosen `beta`. Do NOT tune to force a PASS — report whatever it is.
 
 - [ ] **Step 3: Write the findings doc (Observed / Interpretation strictly separate)**
 
-Create `docs/superpowers/findings/2026-06-20-stage4-coupled-findings.md` with:
-- **Observed:** the bracket table (manhattan vs coupled: `sep_mean`, `final_mean`, `frac_pass`), `beta`, seed/epoch counts, both audit records; and the Task-2 cosine alignment (the measured `Δg`-vs-`−∂E/∂g` cosine, and the empirically-set `_SIGMA`).
-- **Interpretation:** the **audit bracket** — does fully-co-located learning (no CPU gradient) match / trail / foreclose vs the half-co-located baseline, and by how much? State the `on_array_local` vs `off_array_cpu` distinction explicitly and honestly (the simulation computes the local quantities on the host; the claim is *physical co-locatability* of a local per-edge quantity, vs Manhattan's inherently global Jacobian). Confirm or correct the `s = phi·ΔV²` vs spec-§5.2 `g·phi·ΔV²` erratum from the FD check. Note `beta`'s role and any `phi`-degradation of the contrastive gradient. Verdict #3 status.
+Create `docs/superpowers/findings/2026-06-20-stage4-coupled-findings.md`:
+- **Observed:** the bracket table (manhattan vs coupled: `sep_mean`, `final_mean`, `frac_pass`), `beta`, seed/epoch counts, both audit records; and the Task-2 cosine alignment (0.994 at a=0, 0.9999 at a=0.4) with the co-content + injection nudge.
+- **Interpretation:** the **audit bracket** — does fully-co-located learning (no CPU gradient) match / trail / foreclose vs the half-co-located baseline, and by how much? State `on_array_local` vs `off_array_cpu` honestly (the sim computes the local quantities on the host; the claim is *physical co-locatability* of a local per-edge quantity, vs Manhattan's inherently global Jacobian). **Record the two spec errata** found during implementation (the rail-nudge/common-mode bug and the power-vs-co-content bug) and that the corrected rule recovers the gradient near-exactly. Verdict #3 status.
 - Keep the two sections labelled and unmixed.
 
 - [ ] **Step 4: Verify the suite is still green**
@@ -477,31 +534,22 @@ Expected: PASS.
 
 ```bash
 git add coupled_parity3.json docs/superpowers/findings/2026-06-20-stage4-coupled-findings.md coupled.py
-git commit -m "$(printf 'Record Stage-4 coupled-learning findings + Verdict #3 (coupled_parity3.json)\n\nThe audit bracket: fully-co-located coupled learning vs half-co-located\nManhattan on parity-3. Audit: error_site on_array_local vs off_array_cpu.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
+git commit -m "$(printf 'Record Stage-4 coupled-learning findings + Verdict #3 (coupled_parity3.json)\n\nThe audit bracket: fully-co-located coupled learning vs half-co-located\nManhattan on parity-3 (error_site on_array_local vs off_array_cpu). Records\nthe nudge + co-content errata found during implementation.\n\nCo-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>')"
 ```
 
 ---
 
 ## Self-Review
 
-**1. Spec coverage:**
-- §1 Verdict #3 (audit bracket) → Tasks 4–5. Audit flip `off_array_cpu`→`on_array_local` → Task 3 (audit) + Task 4 (both labels in JSON). ✓
-- §2.1 free phase → Task 1 (`free_voltages`). ✓
-- §2.2 nudge (2 weak edges to clamped ±½·target·y rails, no solver change, target=0.3) → Task 1 (`nudged_solve`). ✓
-- §2.3 local update `s=phi·ΔV²`, sign `_SIGMA` empirical, erratum flagged → Task 2. ✓
-- §2.4 sign-pulse application + audit → Task 3 (`coupled_step`). ✓
-- §3 differential auto-handling + odd-symmetry smoke (`y=x1`) → Task 3 smoke. ✓
-- §4 FD-direction correctness anchor (cosine vs `−∂E/∂g`, `output_jacobian` only here) → Task 2. ✓
-- §5 bracket experiment + metric (`frac_pass`/`sep_mean`/final) → Task 4 (`run_bracket`). ✓
-- §6.1 modules (`coupled.py` only; reuse, no behavior change to existing) → all tasks. ✓
-- §6.2 tests (nudge-changes-equilibrium, FD-direction, audit, `y=x1` smoke) → Tasks 1–4. ✓
-- §6.3 split 4a (Tasks 1–3) / 4b (Tasks 4–5). ✓
+**1. Spec coverage:** §1 Verdict #3 → Tasks 4–5. §2.1 free → Task 1. §2.2 current-injection nudge (corrected) → Task 1 (`solve_inject`, `nudged_solve`). §2.3 co-content (corrected) → Task 1 (`make_cocontent`) + Task 2 (`coupled_update`). §2.4 sign-pulse + audit → Task 3. §3 odd-symmetry smoke → Task 3. §4 FD anchor (cos>0.9; a=0 >0.95) → Task 2. §5 bracket → Task 4. §6 modules/tests → all. ✓
 
-**2. Placeholder scan:** No `TBD`/`TODO`/"handle edge cases"/"similar to Task N". Every code step has complete code. The only data-driven values are `_SIGMA` (fixed by the Task-2 check, default `-1.0` given) and `beta` (tuned in Task 5 if needed) — both are measurement steps with concrete starting values, not placeholders.
+**2. Placeholder scan:** No `TBD`/"similar to Task N"/vague steps. Every code step has complete, verified code. `beta` (Task 5 tuning) has a concrete default and a measurement step. ✓
 
 **3. Type consistency:**
-- `coupled_update(topo,g,X,y,phi,dphi,V_drive,beta=0.1,target=0.3)` — same in Task 2 def, Task 3 caller, Task 2 test. ✓
-- `train_coupled(...)` returns `{"g","separation","final_separation","curve","audit"}` — mirrors `manhattan.train`; consumed by `_bracket_sweep` (uses `res["audit"]`, `res["final_separation"]`, `res["g"]`). ✓
-- `nudged_solve` returns `(P, n_nodes+2)`; `coupled_update` reads `Vn[:, a]` with `a < n_nodes` (param edges) — safe. ✓
-- `run_bracket` return keys match the Task-4 test assertions and the `main()` reads (`res[name]["sep_mean"|"final_mean"|"frac_pass"|"audit"]`). ✓
-- `_bracket_sweep` passes `beta` via `**kw` only for `train_coupled`; `manhattan.train` is called with no `beta` (its signature has no `beta`). ✓
+- `make_cocontent(a) -> s_fn(u)` used by `coupled_update`/`train_coupled`/`run_bracket` and the tests. ✓
+- `solve_inject(edges, node_volts, floating, phi, dphi, inject, ...)` — same arg shape as `solve_batched` + `inject`; called by `nudged_solve`. ✓
+- `nudged_solve(..., beta, target, Vf=None) -> (P,n_nodes)`; `coupled_update` passes `Vf=Vf` to avoid a double free-solve. ✓
+- `coupled_update(..., s_fn, beta, target)` — `s_fn` positional, matches Task-2 def, Task-3 caller (via `coupled_step`), Task-2 tests. ✓
+- `coupled_step(..., s_fn, beta, target)` and `train_coupled(..., beta, s_fn)` thread `s_fn`; `run_bracket` builds `s_fn=make_cocontent(a)` and passes via `**kw` to `train_coupled` only (not `manhattan.train`). ✓
+- `train_coupled` returns the same keys as `manhattan.train` (`g/separation/final_separation/curve/audit`), consumed by `_bracket_sweep`. ✓
+- `_SIGMA = -1.0` makes `coupled_update` return descent; `coupled_step` potentiates where `dg>0`. ✓
