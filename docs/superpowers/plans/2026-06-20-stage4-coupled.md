@@ -189,7 +189,7 @@ def nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target, Vf=None):
     if Vf is None:
         Vf = free_voltages(topo, g, X, phi, dphi, V_drive)
     X = np.asarray(X, float)
-    err = float_target = np.asarray(target, float) * np.asarray(y, float) - (Vf[:, outp] - Vf[:, outn])
+    err = np.asarray(target, float) * np.asarray(y, float) - (Vf[:, outp] - Vf[:, outn])
     edges = edges_from_params(topo, g)
     V0 = assemble_node_volts(topo, X, V_drive)
     inject = np.zeros((X.shape[0], topo.n_nodes))
