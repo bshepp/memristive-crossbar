@@ -15,7 +15,7 @@ def tiled_gradient(topo, params, X, y, phi, dphi, V_drive, target=0.3, f=np.tanh
     sp_a1 = np.asarray(phi(a1), float) + a1 * np.asarray(dphi(a1), float)   # d(phi(u)u)/du at a1
     dw2 = err @ s2                                           # (H,)  dE/dw2
     delta_a1 = np.outer(err, w2) * sp_a1                    # (P,H) dE/da1
-    delta_pre1 = delta_a1 * (1.0 - a1 ** 2)                 # (P,H) dE/dpre1 (tanh')
+    delta_pre1 = delta_a1 * (1.0 - a1 ** 2)                 # (P,H) dE/dpre1 (tanh'); tanh' = 1 - a1**2; this assumes f is tanh — change both the forward (f) and this line together
     dW1 = delta_pre1.T @ s1                                  # (H,n_in) dE/dW1
     # W1 = g1p - g1n, w2 = g2p - g2n  => +grad on the '+' rail, -grad on the '-' rail
     return np.concatenate([dW1.ravel(), (-dW1).ravel(), dw2, -dw2])

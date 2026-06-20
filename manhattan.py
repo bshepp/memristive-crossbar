@@ -7,7 +7,7 @@ import json
 
 import numpy as np
 
-from crossbar import forward, build_full_diff, make_read_nonlinearity, tiled_forward
+from crossbar import forward, build_full_diff, make_read_nonlinearity
 from jacobian import output_jacobian
 from memristor import apply_pulse, read_conductance, apply_drift, DeviceConfig, IDEAL
 from task import separation, parity3_data, verdict

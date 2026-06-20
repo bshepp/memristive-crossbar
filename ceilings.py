@@ -4,6 +4,9 @@
   self-assembly/stage2_diff_net.fit_de.
 - sgd_ceiling: an idealized tanh-MLP trained by backprop -> the LEARNABILITY ceiling (what an ideal
   gradient achieves). Adapted from self-assembly/eqprop_core.train_backprop. Crossbar-independent.
+- jacobian_ceiling: L-BFGS on the same MSE objective the in-situ rule descends, using the analytic
+  output Jacobian -> a self-consistent representability ceiling (replaces the under-converging de_ceiling
+  for the verdict).
 See docs/superpowers/specs/2026-06-18-memristive-crossbar-design.md."""
 import numpy as np
 from scipy.optimize import differential_evolution, minimize

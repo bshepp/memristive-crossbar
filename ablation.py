@@ -15,6 +15,8 @@ from task import parity3_data
 _GATES = ("nonlin", "asym", "n_levels", "sigma_write", "sigma_read", "drift")
 _ONOFF_FLOOR = 1.1                                  # min g_max/g_min so the device-model span stays > 0
 
+_DEFAULT_A_VALUES = [0.4, 0.2, 0.1, 0.05, 0.0]
+
 _DEFAULT_SWEEPS = {
     "nonlin": [0.0, 1.0, 2.0, 4.0, 8.0],
     "asym": [1.0, 0.7, 0.5, 0.3, 0.1],
@@ -23,7 +25,7 @@ _DEFAULT_SWEEPS = {
     "sigma_read": [0.0, 0.01, 0.02, 0.05, 0.1, 0.2],
     "drift": [0.0, 0.001, 0.005, 0.01, 0.05, 0.1],
     "onoff": [100.0, 50.0, 20.0, 10.0, 5.0, 2.0, 1.1],
-    "a": [0.4, 0.2, 0.1, 0.05, 0.0],
+    "a": _DEFAULT_A_VALUES,
 }
 # Near-cliff combined baseline, retuned from the Task-9 sweep diagnostics: the default device PASSES and
 # any all-harsh combination overshoots to full foreclosure (non-idealities compound), so the leave-one-out
@@ -64,10 +66,11 @@ def subtractive_table(hard_cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds)
     """Leave-one-out table at a calibrated-hard baseline: full-device-hard, then hard minus each
     non-ideality (gate returned to its IDEAL value). The removal that recovers the most frac_pass is the
     binding non-ideality at that operating point. This is the artifact compared to the ionic table."""
+    seeds = list(seeds)
     def row(label, cfg):
-        r = _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, list(seeds))
+        r = _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds)
         return {"cond": label, "sep_mean": r["sep_mean"], "final_mean": r["final_mean"],
-                "frac_pass": r["frac_pass"], "n": len(list(seeds))}
+                "frac_pass": r["frac_pass"], "n": len(seeds)}
     rows = [row("full device (hard)", hard_cfg)]
     for gate in _GATES:
         cfg = dataclasses.replace(hard_cfg, **{gate: getattr(IDEAL, gate)})
@@ -106,7 +109,7 @@ def run_ablation(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), hard_cf
     cfg = DeviceConfig()
     hard_cfg = _DEFAULT_HARD if hard_cfg is None else hard_cfg
     sweep_specs = _DEFAULT_SWEEPS if sweep_specs is None else sweep_specs
-    a_values = _DEFAULT_SWEEPS["a"] if a_values is None else a_values
+    a_values = _DEFAULT_A_VALUES if a_values is None else a_values
     X, y = parity3_data()
     topo = build_full_diff(H)
     topo_t = build_tiled_periphery(H)
