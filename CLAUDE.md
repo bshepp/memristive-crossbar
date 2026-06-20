@@ -101,7 +101,9 @@ dependency order:
   ~24× above the read-noise floor; `manhattan_parity3.json`). **Verdict #2** (Stage 3, the headline
   calibration result; `ablation.py` → `ablation_parity3.json`,
   `docs/superpowers/findings/2026-06-19-stage3-ablation-findings.md`): the **binding non-ideality is
-  conductance quantization** (even 64 levels forecloses), then drift and read noise; write noise is
+  conductance quantization** (≤16 levels is a genuine wall; the 64-level foreclosure is a fixed-pulse
+  mismatch recoverable by a larger pulse — Stage 3.x,
+  `docs/superpowers/findings/2026-06-19-stage3x-quantization-pulse-findings.md`), then drift and read noise; write noise is
   benign/helpful and dynamic range tolerant. The device's own read-nonlinearity **suffices at `a ≥ 0.2`**;
   the explicit **tiled periphery-neuron net** (`periphery.py` + `crossbar.build_tiled_periphery`) adds
   representability but **not** in-situ learnability under the Manhattan rule. The DE ceiling is replaced by

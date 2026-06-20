@@ -142,9 +142,12 @@ slightly below the 0.126 headline; the cliff structure is the point.
 
 ## Verdict #2 (recorded, not asserted)
 
-- **Binding non-ideality:** conductance **quantization** (forecloses at ≤64 levels), then **retention
-  drift** (~0.005) and **read noise** (~0.05). Benign: write noise (helps), dynamic range (to ratio ~2),
-  asymmetry (to ~0.3).
+- **Binding non-ideality:** conductance **quantization** (forecloses at ≤64 levels *with the default
+  pulse*), then **retention drift** (~0.005) and **read noise** (~0.05). Benign: write noise (helps),
+  dynamic range (to ratio ~2), asymmetry (to ~0.3). **Refined by Stage 3.x**
+  (`2026-06-19-stage3x-quantization-pulse-findings.md`): the 64-level foreclosure is a *fixed-pulse*
+  mismatch (snap-back), recoverable by sizing the pulse to the grid step (a 2× pulse tolerates 64 levels);
+  the genuine resolution wall is coarser, at **≤16 levels (~4-bit)**, which no pulse rescues.
 - **Device-nonlinearity sufficiency:** the read curvature alone suffices at **a ≥ 0.2**; the explicit
   periphery neuron adds representability but **not** in-situ learnability under this rule.
 - **Representability ceiling:** 0.40 (self-consistent; DE caveat retired).
@@ -153,8 +156,11 @@ slightly below the 0.126 headline; the cliff structure is the point.
 
 ## What this licenses next
 
-- **Stage 3.x (cheap follow-up):** does a finer or adaptive programming pulse let the rule tolerate
-  quantization? (Disentangle "quantization binds" from "quantization × coarse-pulse binds.")
+- **Stage 3.x (cheap follow-up) — DONE** (`2026-06-19-stage3x-quantization-pulse-findings.md`): the
+  64-level foreclosure is a fixed-pulse/grid-step mismatch (snap-back), recoverable by a larger pulse;
+  ≤16 levels is a genuine resolution wall. "Finer pulse helps quantization" was refuted — escaping the
+  grid needs a *larger* pulse, not a finer one. Next cheap step: re-run the level threshold at a more
+  linear update (ν→0) to test whether it pushes the wall coarser.
 - **Stage 4 (coupled-learning / eqprop):** the fully-local rule (no off-array error sign) — the
   fully-co-located variant that brackets this half-co-located baseline. The periphery-neuron net and its
   analytic gradient built here are reusable for an eqprop-style local rule.
