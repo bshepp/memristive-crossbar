@@ -25,8 +25,11 @@ _DEFAULT_SWEEPS = {
     "onoff": [100.0, 50.0, 20.0, 10.0, 5.0, 2.0, 1.1],
     "a": [0.4, 0.2, 0.1, 0.05, 0.0],
 }
-# initial guess near the expected knees; retune after the first run so the row is not all-PASS (spec 4.2)
-_DEFAULT_HARD = DeviceConfig(nonlin=6.0, asym=0.2, n_levels=8, sigma_write=0.2, sigma_read=0.1, drift=0.02)
+# Near-cliff combined baseline, retuned from the Task-9 sweep diagnostics: the default device PASSES and
+# any all-harsh combination overshoots to full foreclosure (non-idealities compound), so the leave-one-out
+# is most informative just past the cliff. The DEFAULT device is the realistic "full device" (Verdict #1);
+# this HARD baseline stacks moderate non-idealities so removing the binding one moves sep_mean the most.
+_DEFAULT_HARD = DeviceConfig(nonlin=3.0, asym=0.4, n_levels=16, sigma_write=0.05, sigma_read=0.025, drift=0.002)
 _IONIC_PATH = r"F:\science-projects\self-assembly\device_ablation.json"
 
 
@@ -124,7 +127,9 @@ def run_ablation(H=8, a=0.4, V_drive=1.5, n_epochs=400, seeds=range(10), hard_cf
 
 
 def main():
-    res = run_ablation()
+    # n_epochs=300: the in-situ separation plateaus well before 300 (Verdict #1 curve), and the full
+    # 46-point multi-axis sweep at 10 seeds stays tractable. 10 seeds matches Verdict #1's reliability res.
+    res = run_ablation(n_epochs=300)
     print("=" * 72)
     print("STAGE 3 -- non-ideality ablation on parity-3 (Verdict #2)")
     print("=" * 72)
