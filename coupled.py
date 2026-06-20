@@ -71,17 +71,15 @@ def nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target, Vf=None):
     return solve_inject(edges, V0, topo.floating, phi, dphi, inject)
 
 
-def coupled_update(topo, g, X, y, phi, dphi, V_drive, beta=0.1, target=0.3):
-    """Local contrastive update Delta g ~ _SIGMA/beta * sum_patterns[ s_nudged - s_free ], with the
-    per-edge quantity s = phi(dV)*dV^2 (= dP/dg). No CPU gradient; only per-edge voltage drops from the
-    two physical relaxations. Returns the descent update per trainable edge (n_params,)."""
+def coupled_update(topo, g, X, y, phi, dphi, V_drive, s_fn, beta=0.1, target=0.3):
+    """Local contrastive update Delta g = _SIGMA/beta * sum_patterns[ s_fn(dV^N) - s_fn(dV^F) ]
+    per trainable edge, with s_fn the co-content density (make_cocontent). Returns the DESCENT direction
+    (n_params,). No CPU gradient -- only per-edge voltage drops from the two physical relaxations."""
     Vf = free_voltages(topo, g, X, phi, dphi, V_drive)
-    Vn = nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target)
+    Vn = nudged_solve(topo, g, X, y, phi, dphi, V_drive, beta, target, Vf=Vf)
     dg = np.zeros(topo.n_params)
     for (a, b, idx) in topo.param_edges:
-        dVf = Vf[:, a] - Vf[:, b]
-        dVn = Vn[:, a] - Vn[:, b]
-        sf = np.asarray(phi(dVf), float) * dVf ** 2
-        sn = np.asarray(phi(dVn), float) * dVn ** 2
+        sf = np.asarray(s_fn(Vf[:, a] - Vf[:, b]), float)
+        sn = np.asarray(s_fn(Vn[:, a] - Vn[:, b]), float)
         dg[idx] = _SIGMA * float(np.sum(sn - sf)) / beta
     return dg

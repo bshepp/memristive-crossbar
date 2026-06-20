@@ -1,6 +1,7 @@
 import numpy as np
 import coupled as coup
 import crossbar as cb
+import jacobian as jac
 import task
 
 
@@ -43,3 +44,29 @@ def test_nudge_pulls_output_toward_target():
     vn = Vn[:, outp] - Vn[:, outn]
     moved = ~np.isclose(vf, t)
     assert np.all(np.abs(vn - t)[moved] <= np.abs(vf - t)[moved] + 1e-9)
+
+
+def _cos(u, v):
+    return float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-12))
+
+
+def _coupled_vs_gradient_cosine(a, beta=0.05):
+    topo = cb.build_full_diff(3)
+    phi, dphi = cb.make_read_nonlinearity(a)
+    s_fn = cb.make_cocontent(a)
+    X, y = task.parity3_data()
+    g = np.clip(5.0 + 0.5 * np.random.default_rng(0).normal(size=topo.n_params), 0.1, 10.0)
+    dg = coup.coupled_update(topo, g, X, y, phi, dphi, 1.5, s_fn, beta=beta, target=0.3)
+    out = cb.forward(topo, g, X, phi, dphi, 1.5)
+    descent = -((out - 0.3 * y) @ jac.output_jacobian(topo, g, X, phi, dphi, 1.5))
+    return _cos(dg, descent)
+
+
+def test_coupled_update_matches_gradient_linear_control():
+    # a=0: linear resistor net, coupled learning is theorem-exact => near-perfect alignment.
+    assert _coupled_vs_gradient_cosine(0.0) > 0.95
+
+
+def test_coupled_update_matches_gradient_nonlinear():
+    # a=0.4: with the co-content quantity, alignment stays near-exact under phi.
+    assert _coupled_vs_gradient_cosine(0.4) > 0.9
