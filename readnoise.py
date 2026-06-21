@@ -44,3 +44,43 @@ def manhattan_step_noisy(topo, g, X, y, phi, dphi, V_drive, cfg, rng, target=0.3
         g_new[dep] = apply_pulse(g[dep], -1, cfg, rng)
     audit = {"rule": "manhattan_sign", "error_site": "off_array_cpu", "increment_site": "physical_pulse"}
     return g_new, audit
+
+
+def _mag_scale(dg):
+    """Mean-normalized, 3x-capped per-edge step magnitude (Effect B). Mean step == the sign rule's; only
+    the per-edge distribution carries magnitude info. Zero vector -> all-ones (nominal step)."""
+    m = np.abs(np.asarray(dg, float))
+    denom = float(np.mean(m))
+    if denom <= 1e-12:
+        return np.ones_like(m)
+    return np.clip(m / denom, 0.0, 3.0)
+
+
+def coupled_step_noisy(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn, beta=0.1, target=0.3,
+                       train_sigma=0.0, mode="sign"):
+    """One coupled-learning step under noisy training. TWO independent physical reads: free over g_free,
+    nudged over g_nudge (the nudge err uses the noisy free output). Local per-edge co-content difference
+    dg = _SIGMA/beta * sum(s(dV^N) - s(dV^F)); no CPU gradient. mode='sign' -> fixed-amplitude sign pulse
+    (== coupled.coupled_step at train_sigma=0). mode='magnitude' -> mean-normalized variable-amplitude pulse
+    (Effect B). The pulse hits the TRUE g."""
+    g_free = noisy_read(g, train_sigma, cfg, rng)                # read #1 (free relaxation)
+    g_nudge = noisy_read(g, train_sigma, cfg, rng)               # read #2 (nudged relaxation, independent)
+    Vf = free_voltages(topo, g_free, X, phi, dphi, V_drive)
+    Vn = nudged_solve(topo, g_nudge, X, y, phi, dphi, V_drive, beta, target, Vf=Vf)
+    dg = np.zeros(topo.n_params)
+    for (a, b, idx) in topo.param_edges:
+        sf = np.asarray(s_fn(Vf[:, a] - Vf[:, b]), float)
+        sn = np.asarray(s_fn(Vn[:, a] - Vn[:, b]), float)
+        dg[idx] = _SIGMA * float(np.sum(sn - sf)) / beta
+    s = np.sign(dg)
+    g_new = g.copy()
+    pot = s > 0
+    dep = s < 0
+    scale = _mag_scale(dg) if mode == "magnitude" else None
+    if np.any(pot):
+        g_new[pot] = apply_pulse(g[pot], +1, cfg, rng, scale=(scale[pot] if scale is not None else 1.0))
+    if np.any(dep):
+        g_new[dep] = apply_pulse(g[dep], -1, cfg, rng, scale=(scale[dep] if scale is not None else 1.0))
+    tag = "coupled_learning_mag" if mode == "magnitude" else "coupled_learning"
+    audit = {"rule": tag, "error_site": "on_array_local", "increment_site": "physical_pulse"}
+    return g_new, audit

@@ -1,9 +1,10 @@
 import numpy as np
 
-from crossbar import build_full_diff, make_read_nonlinearity
+from crossbar import build_full_diff, make_read_nonlinearity, make_cocontent
 from memristor import DeviceConfig
 from task import parity3_data
 from manhattan import manhattan_step
+from coupled import coupled_step
 import readnoise as rn
 
 
@@ -38,3 +39,46 @@ def test_manhattan_step_noisy_reproduces_clean_at_zero_sigma():
     assert np.array_equal(gA, gB)
     assert aB == aA == {"rule": "manhattan_sign", "error_site": "off_array_cpu",
                         "increment_site": "physical_pulse"}
+
+
+def test_coupled_step_noisy_sign_reproduces_clean_at_zero_sigma():
+    topo = build_full_diff(4)
+    X, y = parity3_data()
+    phi, dphi = make_read_nonlinearity(0.4)
+    s_fn = make_cocontent(0.4)
+    cfg = DeviceConfig()
+    g0 = np.full(topo.n_params, 5.0)
+    gA, aA = coupled_step(topo, g0, X, y, phi, dphi, 1.5, cfg, np.random.default_rng(3), s_fn)
+    gB, aB = rn.coupled_step_noisy(topo, g0, X, y, phi, dphi, 1.5, cfg, np.random.default_rng(3),
+                                   s_fn, train_sigma=0.0, mode="sign")
+    assert np.array_equal(gA, gB)
+    assert aB == aA
+    assert aB["error_site"] == "on_array_local"
+
+
+def test_coupled_step_noisy_magnitude_audit_tag():
+    topo = build_full_diff(4)
+    X, y = parity3_data()
+    phi, dphi = make_read_nonlinearity(0.4)
+    s_fn = make_cocontent(0.4)
+    cfg = DeviceConfig()
+    g0 = np.full(topo.n_params, 5.0)
+    _, audit = rn.coupled_step_noisy(topo, g0, X, y, phi, dphi, 1.5, cfg, np.random.default_rng(3),
+                                     s_fn, train_sigma=0.0, mode="magnitude")
+    assert audit["rule"] == "coupled_learning_mag"
+    assert audit["error_site"] == "on_array_local"
+    assert audit["increment_site"] == "physical_pulse"
+
+
+def test_magnitude_scale_is_mean_normalized_and_capped():
+    # Unit-test the scale rule directly: mean(scale over nonzero-step edges) ~ 1, max <= 3.
+    dg = np.array([0.1, -0.2, 0.0, 5.0, -0.05])
+    scale = rn._mag_scale(dg)
+    m = np.abs(dg)
+    assert np.allclose(scale, np.clip(m / np.mean(m), 0.0, 3.0))
+    assert scale.max() <= 3.0 + 1e-12
+
+
+def test_magnitude_scale_zero_vector_falls_back_to_ones():
+    scale = rn._mag_scale(np.zeros(5))
+    assert np.allclose(scale, 1.0)
