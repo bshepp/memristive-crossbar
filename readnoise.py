@@ -84,3 +84,51 @@ def coupled_step_noisy(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn, beta=0
     tag = "coupled_learning_mag" if mode == "magnitude" else "coupled_learning"
     audit = {"rule": tag, "error_site": "on_array_local", "increment_site": "physical_pulse"}
     return g_new, audit
+
+
+def train_manhattan_noisy(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3,
+                          train_sigma=0.0):
+    """Full-batch Manhattan training with noisy training reads. Eval is CLEAN-convention (cfg.sigma_read).
+    train_sigma=0 reproduces manhattan.train. Outcome reported, not asserted."""
+    rng = np.random.default_rng(seed)
+    g = init_conductances(topo, rng, cfg)
+    curve, audit = [], None
+    best_sep, best_g = -np.inf, g.copy()
+    for _ in range(n_epochs):
+        g, audit = manhattan_step_noisy(topo, g, X, y, phi, dphi, V_drive, cfg, rng,
+                                        target=target, train_sigma=train_sigma)
+        g = apply_drift(g, cfg)
+        np.clip(g, cfg.g_min, cfg.g_max, out=g)
+        ep_sep = separation(forward(topo, g, X, phi, dphi, V_drive), y)
+        curve.append(ep_sep)
+        if ep_sep > best_sep:
+            best_sep, best_g = ep_sep, g.copy()
+    sep_mean, _ = evaluate_separation(topo, best_g, X, y, phi, dphi, V_drive, cfg, rng)
+    final_mean, _ = evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng)
+    return {"g": best_g, "separation": float(sep_mean), "final_separation": float(final_mean),
+            "curve": curve, "audit": audit}
+
+
+def train_coupled_noisy(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=0, target=0.3,
+                        beta=0.1, s_fn=None, train_sigma=0.0, mode="sign"):
+    """Full-batch coupled-learning training with noisy training reads (two per step). Eval is CLEAN-
+    convention. train_sigma=0, mode='sign' reproduces coupled.train_coupled. Outcome reported, not asserted."""
+    if s_fn is None:
+        s_fn = make_cocontent(0.4)
+    rng = np.random.default_rng(seed)
+    g = init_conductances(topo, rng, cfg)
+    curve, audit = [], None
+    best_sep, best_g = -np.inf, g.copy()
+    for _ in range(n_epochs):
+        g, audit = coupled_step_noisy(topo, g, X, y, phi, dphi, V_drive, cfg, rng, s_fn,
+                                      beta=beta, target=target, train_sigma=train_sigma, mode=mode)
+        g = apply_drift(g, cfg)
+        np.clip(g, cfg.g_min, cfg.g_max, out=g)
+        ep_sep = separation(forward(topo, g, X, phi, dphi, V_drive), y)
+        curve.append(ep_sep)
+        if ep_sep > best_sep:
+            best_sep, best_g = ep_sep, g.copy()
+    sep_mean, _ = evaluate_separation(topo, best_g, X, y, phi, dphi, V_drive, cfg, rng)
+    final_mean, _ = evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng)
+    return {"g": best_g, "separation": float(sep_mean), "final_separation": float(final_mean),
+            "curve": curve, "audit": audit}

@@ -6,6 +6,8 @@ from task import parity3_data
 from manhattan import manhattan_step
 from coupled import coupled_step
 import readnoise as rn
+from manhattan import train as train_manhattan_clean
+from coupled import train_coupled as train_coupled_clean
 
 
 def test_noisy_read_zero_sigma_is_clean_copy_no_rng_draw():
@@ -82,3 +84,41 @@ def test_magnitude_scale_is_mean_normalized_and_capped():
 def test_magnitude_scale_zero_vector_falls_back_to_ones():
     scale = rn._mag_scale(np.zeros(5))
     assert np.allclose(scale, 1.0)
+
+
+def test_train_manhattan_noisy_reproduces_clean_at_zero_sigma():
+    topo = build_full_diff(4)
+    X, y = parity3_data()
+    phi, dphi = make_read_nonlinearity(0.4)
+    cfg = DeviceConfig()
+    a = train_manhattan_clean(topo, X, y, phi, dphi, 1.5, cfg, n_epochs=5, seed=2)
+    b = rn.train_manhattan_noisy(topo, X, y, phi, dphi, 1.5, cfg, n_epochs=5, seed=2, train_sigma=0.0)
+    assert np.array_equal(a["g"], b["g"])
+    assert a["separation"] == b["separation"]
+    assert a["final_separation"] == b["final_separation"]
+
+
+def test_train_coupled_noisy_reproduces_clean_at_zero_sigma():
+    topo = build_full_diff(4)
+    X, y = parity3_data()
+    phi, dphi = make_read_nonlinearity(0.4)
+    s_fn = make_cocontent(0.4)
+    cfg = DeviceConfig()
+    a = train_coupled_clean(topo, X, y, phi, dphi, 1.5, cfg, n_epochs=5, seed=1, s_fn=s_fn)
+    b = rn.train_coupled_noisy(topo, X, y, phi, dphi, 1.5, cfg, n_epochs=5, seed=1, s_fn=s_fn,
+                               train_sigma=0.0, mode="sign")
+    assert np.array_equal(a["g"], b["g"])
+    assert a["separation"] == b["separation"]
+
+
+def test_train_coupled_noisy_runs_with_noise_and_magnitude():
+    topo = build_full_diff(4)
+    X, y = parity3_data()
+    phi, dphi = make_read_nonlinearity(0.4)
+    s_fn = make_cocontent(0.4)
+    cfg = DeviceConfig()
+    r = rn.train_coupled_noisy(topo, X, y, phi, dphi, 1.5, cfg, n_epochs=4, seed=0, s_fn=s_fn,
+                               train_sigma=0.05, mode="magnitude")
+    assert set(r) == {"g", "separation", "final_separation", "curve", "audit"}
+    assert r["audit"]["rule"] == "coupled_learning_mag"
+    assert len(r["curve"]) == 4
