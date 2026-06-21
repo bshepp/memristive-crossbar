@@ -63,6 +63,9 @@ def test_userdata_runs_study_and_self_terminates():
     assert "pip3 install numpy scipy" in ud            # ceilings (via manhattan) needs scipy
     assert "OMP_NUM_THREADS" in ud
     assert "coupled_ablation.py --nproc" in ud
+    # Must use `nproc --all`, not bare `nproc`: GNU nproc honors OMP_NUM_THREADS=1 (set above for BLAS),
+    # so bare `nproc` returns 1 and the sweep runs serially past the watchdog. Regression guard.
+    assert "nproc --all" in ud
     assert "coupled_ablation_parity3.json" in ud
     assert "shutdown -h now" in ud                     # self-terminate
     assert "sleep 3600" in ud                          # watchdog

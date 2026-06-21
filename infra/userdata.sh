@@ -37,6 +37,8 @@ pip3 install numpy scipy
 mkdir -p /opt/ccab && cd /opt/ccab
 aws s3 cp s3://$BUCKET/$PREFIX/code/ . --recursive
 
-python3 coupled_ablation.py --nproc $(nproc) --out coupled_ablation_parity3.json
+# NOTE: `nproc --all` (installed CPUs), NOT bare `nproc`: GNU nproc honors OMP_NUM_THREADS, which we
+# set to 1 above for BLAS, so bare `nproc` would return 1 and run the sweep serially (past the watchdog).
+python3 coupled_ablation.py --nproc $(nproc --all) --out coupled_ablation_parity3.json
 aws s3 cp /opt/ccab/coupled_ablation_parity3.json s3://$BUCKET/$PREFIX/out/coupled_ablation_parity3.json
 # trap(EXIT) + 30s streamer upload the log/results; instance self-terminates.
