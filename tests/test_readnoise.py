@@ -165,3 +165,36 @@ def test_run_readnoise_structure_and_parallel_determinism():
 
     r2 = rn.run_readnoise(H=4, n_epochs=3, seeds=range(2), beta=0.1, sigmas=sig, betas=bet, nproc=2)
     assert json.dumps(r1, sort_keys=True) == json.dumps(r2, sort_keys=True)  # parallel == serial
+
+
+def test_cliff_table_ratio_and_foreclosure():
+    result = {"beta": 0.1, "sigmas": [0.0, 0.05, 0.1], "betas": [0.1], "head_to_head": {
+        "manhattan_sign": [{"train_sigma": 0.0, "frac_pass": 1.0}, {"train_sigma": 0.05, "frac_pass": 1.0},
+                           {"train_sigma": 0.1, "frac_pass": 0.0}],
+        "coupled_sign":   [{"train_sigma": 0.0, "frac_pass": 1.0}, {"train_sigma": 0.05, "frac_pass": 0.0},
+                           {"train_sigma": 0.1, "frac_pass": 0.0}],
+        "coupled_magnitude": [{"train_sigma": 0.0, "frac_pass": 1.0}, {"train_sigma": 0.05, "frac_pass": 0.0},
+                              {"train_sigma": 0.1, "frac_pass": 0.0}]}}
+    ct = rn.cliff_table(result)
+    assert ct["manhattan_sign_cliff"] == 0.1
+    assert ct["coupled_sign_cliff"] == 0.05
+    assert abs(ct["coupled_over_manhattan"] - 0.5) < 1e-12     # coupled forecloses at half the sigma
+
+
+def test_beta_scaling_table_reads_grid_per_beta():
+    result = {"beta": 0.1, "sigmas": [0.0, 0.05], "betas": [0.05, 0.1], "grid": {"sign": [
+        {"beta": 0.05, "train_sigma": 0.0, "frac_pass": 1.0}, {"beta": 0.05, "train_sigma": 0.05, "frac_pass": 0.0},
+        {"beta": 0.1, "train_sigma": 0.0, "frac_pass": 1.0}, {"beta": 0.1, "train_sigma": 0.05, "frac_pass": 1.0}]}}
+    bt = {row["beta"]: row["coupled_sign_cliff"] for row in rn.beta_scaling_table(result)}
+    assert bt[0.05] == 0.05      # smaller beta -> forecloses earlier
+    assert bt[0.1] is None       # larger beta -> no foreclosure in this toy grid
+
+
+def test_main_quick_writes_json(tmp_path):
+    out = tmp_path / "q.json"
+    rn.main(["--quick", "--out", str(out)])
+    data = json.loads(out.read_text())
+    assert set(data["head_to_head"]) == {"manhattan_sign", "coupled_sign", "coupled_magnitude"}
+    assert data["audit"]["coupled_sign"]["error_site"] == "on_array_local"
+    assert data["audit"]["manhattan_sign"]["error_site"] == "off_array_cpu"
+    # low bar: structure only -- no PASS/FORECLOSE assertion (outcomes recorded, not asserted)

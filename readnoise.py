@@ -219,3 +219,88 @@ def run_readnoise(H=8, a=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), beta=0
     audit = {k: (v[0]["audit"] if v else None) for k, v in head.items()}
     return {"H": H, "a": a, "n_epochs": n_epochs, "n_seeds": len(seeds), "beta": beta,
             "sigmas": sigmas, "betas": betas, "head_to_head": head, "grid": grid, "audit": audit}
+
+
+def _first_foreclosure(rows, thresh=0.5, key="train_sigma"):
+    """The first row whose frac_pass falls below `thresh` (the foreclosure cliff), or None."""
+    return next((r[key] for r in rows if r["frac_pass"] < thresh), None)
+
+
+def cliff_table(result):
+    """Headline: first-foreclosure train_sigma for each series at default beta, plus the coupled/Manhattan
+    ratio (<<1 => coupled binds sooner => CONFIRMED; ~1 => REFUTED). Pure post-processing; recorded, not
+    asserted."""
+    h = result["head_to_head"]
+    m = _first_foreclosure(h["manhattan_sign"])
+    cs = _first_foreclosure(h["coupled_sign"])
+    cm = _first_foreclosure(h["coupled_magnitude"])
+    ratio = (cs / m) if (m and cs) else None
+    return {"manhattan_sign_cliff": m, "coupled_sign_cliff": cs,
+            "coupled_magnitude_cliff": cm, "coupled_over_manhattan": ratio}
+
+
+def beta_scaling_table(result):
+    """Effect A signature: coupled-sign first-foreclosure train_sigma as a function of beta (smaller beta
+    should foreclose earlier if the beta/sigma sign-SNR mechanism holds)."""
+    out = []
+    rows = result["grid"]["sign"]
+    for b in result["betas"]:
+        col = sorted([r for r in rows if r["beta"] == b], key=lambda r: r["train_sigma"])
+        out.append({"beta": b, "coupled_sign_cliff": _first_foreclosure(col)})
+    return out
+
+
+def mode_table(result):
+    """Effect B: coupled sign vs magnitude at default beta, per train_sigma."""
+    h = result["head_to_head"]
+    sign = {r["train_sigma"]: r for r in h["coupled_sign"]}
+    mag = {r["train_sigma"]: r for r in h["coupled_magnitude"]}
+    return [{"train_sigma": s, "sign_frac": sign[s]["frac_pass"], "mag_frac": mag[s]["frac_pass"],
+             "sign_sep": sign[s]["sep_mean"], "mag_sep": mag[s]["sep_mean"]} for s in sorted(sign)]
+
+
+# A tiny subset for --quick: a clean point + one noisy point, two betas, so a local end-to-end smoke runs
+# in seconds before paying for the full EC2 sweep.
+_QUICK = {"sigmas": [0.0, 0.1], "betas": [0.05, 0.1]}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Read-noise amplification under noisy training (Stage-5).")
+    ap.add_argument("--nproc", type=int, default=1, help="parallel worker processes (units are pure)")
+    ap.add_argument("--out", default="readnoise_parity3.json")
+    ap.add_argument("--epochs", type=int, default=300)
+    ap.add_argument("--seeds", type=int, default=10)
+    ap.add_argument("--quick", action="store_true", help="tiny local smoke (few sigmas/betas/seeds/epochs)")
+    args = ap.parse_args(argv)
+
+    if args.quick:
+        res = run_readnoise(H=8, n_epochs=20, seeds=range(2), sigmas=_QUICK["sigmas"],
+                            betas=_QUICK["betas"], nproc=args.nproc)
+    else:
+        res = run_readnoise(n_epochs=args.epochs, seeds=range(args.seeds), nproc=args.nproc)
+
+    ct = cliff_table(res)
+    print("=" * 78)
+    print("STAGE 5 -- read-noise amplification under noisy training relaxations (parity-3)")
+    print("=" * 78)
+    print(f"manhattan: {res['audit']['manhattan_sign']['error_site']}    "
+          f"coupled: {res['audit']['coupled_sign']['error_site']}    "
+          f"n_seeds={res['n_seeds']} n_epochs={res['n_epochs']} default_beta={res['beta']}")
+    print("\n-- head-to-head first foreclosure in train_sigma (frac_pass<0.5), default beta --")
+    print(f"  manhattan_sign      cliff = {ct['manhattan_sign_cliff']}")
+    print(f"  coupled_sign        cliff = {ct['coupled_sign_cliff']}")
+    print(f"  coupled_magnitude   cliff = {ct['coupled_magnitude_cliff']}")
+    print(f"  coupled/manhattan ratio   = {ct['coupled_over_manhattan']}  (<<1 => coupled binds sooner)")
+    print("\n-- Effect A: coupled-sign cliff vs beta (smaller beta should foreclose earlier) --")
+    for row in beta_scaling_table(res):
+        print(f"  beta={row['beta']:<6} cliff(train_sigma) = {row['coupled_sign_cliff']}")
+    print("\n-- Effect B: coupled sign vs magnitude at default beta (frac_pass) --")
+    for row in mode_table(res):
+        print(f"  train_sigma={row['train_sigma']:<6} sign={row['sign_frac']:.2f}  mag={row['mag_frac']:.2f}")
+    with open(args.out, "w") as f:
+        json.dump(res, f, indent=2)
+    print(f"\nraw numbers -> {args.out}")
+
+
+if __name__ == "__main__":
+    main()
