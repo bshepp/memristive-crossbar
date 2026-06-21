@@ -96,3 +96,32 @@ def test_vteam_pulse_train_monotone_and_bounded():
     assert np.all(np.diff(pot) >= -1e-9)         # potentiation non-decreasing
     assert np.all(np.diff(dep) <= 1e-9)          # depression non-increasing
     assert g.min() >= 0.0                         # physical conductance stays non-negative
+
+
+def test_scale_default_reproduces_current_pulse():
+    # Default scale=1.0 must be bit-identical to an explicit scale=1.0 (and to no-scale behavior).
+    cfg = _cfg(sigma_write=0.0)               # deterministic so rng streams can't differ
+    g = np.array([2.0, 6.0, 9.0])
+    a = mem.apply_pulse(g, +1, cfg, np.random.default_rng(0))
+    b = mem.apply_pulse(g, +1, cfg, np.random.default_rng(0), scale=1.0)
+    assert np.array_equal(a, b)
+
+
+def test_scale_multiplies_deterministic_step():
+    # IDEAL (linear, sigma_write=0): step is exactly dG0*span; scale must multiply it linearly.
+    cfg = mem.IDEAL
+    span = cfg.g_max - cfg.g_min
+    g = np.array([2.0, 6.0])
+    step1 = mem.apply_pulse(g, +1, cfg, np.random.default_rng(0), scale=1.0) - g
+    step2 = mem.apply_pulse(g, +1, cfg, np.random.default_rng(0), scale=2.0) - g
+    assert np.allclose(step1, cfg.dG0 * span)
+    assert np.allclose(step2, 2.0 * cfg.dG0 * span)
+
+
+def test_scale_accepts_per_element_array():
+    cfg = mem.IDEAL
+    span = cfg.g_max - cfg.g_min
+    g = np.array([2.0, 6.0])
+    scale = np.array([0.5, 3.0])
+    step = mem.apply_pulse(g, +1, cfg, np.random.default_rng(0), scale=scale) - g
+    assert np.allclose(step, scale * cfg.dG0 * span)

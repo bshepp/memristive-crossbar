@@ -31,14 +31,17 @@ def _span(cfg):
     return cfg.g_max - cfg.g_min
 
 
-def apply_pulse(g, sign, cfg, rng):
-    """One programming pulse per element. sign>0 potentiate, sign<0 depress. Returns the new g array."""
+def apply_pulse(g, sign, cfg, rng, scale=1.0):
+    """One programming pulse per element. sign>0 potentiate, sign<0 depress. `scale` (scalar or
+    per-element array) multiplies the deterministic step magnitude; scale=1.0 is the nominal pulse and
+    reproduces the fixed-amplitude behavior bit-for-bit. Cycle-to-cycle write noise is NOT scaled by
+    `scale` (it models pulse-issue jitter, independent of amplitude). Returns the new g array."""
     g = np.asarray(g, float)
     G = (g - cfg.g_min) / _span(cfg)
     if sign > 0:
-        dG = cfg.dG0 * (1.0 - G) ** cfg.nonlin               # saturating potentiation
+        dG = cfg.dG0 * scale * (1.0 - G) ** cfg.nonlin       # saturating potentiation
     else:
-        dG = -cfg.dG0 * cfg.asym * G ** cfg.nonlin           # saturating, asymmetric depression
+        dG = -cfg.dG0 * scale * cfg.asym * G ** cfg.nonlin   # saturating, asymmetric depression
     if cfg.sigma_write > 0:
         dG = dG + cfg.sigma_write * cfg.dG0 * rng.normal(size=G.shape)
     g_new = cfg.g_min + (G + dG) * _span(cfg)
