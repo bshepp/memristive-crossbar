@@ -53,3 +53,18 @@ def test_unit_result_identity_runs_base_cfg():
                         base_cfg_kw=dataclasses.asdict(_DEFAULT_HARD))
     assert r["rule"] == "manhattan" and r["axis"] == "_identity" and r["value"] == "full device (hard)"
     assert set(r) >= {"sep_mean", "final_mean", "frac_pass", "sep_per_seed", "audit"}
+
+
+def test_run_ablation_structure_and_parallel_determinism():
+    specs = {"drift": [0.0, 0.05]}
+    r1 = ca.run_ablation(H=4, n_epochs=3, seeds=range(2), sweep_specs=specs, nproc=1)
+    assert set(r1["sweeps"]) == {"manhattan", "coupled"}
+    assert len(r1["sweeps"]["coupled"]["drift"]) == 2
+    assert [row["value"] for row in r1["sweeps"]["coupled"]["drift"]] == [0.0, 0.05]  # order preserved
+    assert r1["subtractive"]["coupled"][0]["cond"] == "full device (hard)"
+    assert len(r1["subtractive"]["manhattan"]) == 1 + 6                  # full + 6 leave-one-out gates
+    assert r1["audit"]["coupled"]["error_site"] == "on_array_local"
+    assert r1["audit"]["manhattan"]["error_site"] == "off_array_cpu"
+
+    r2 = ca.run_ablation(H=4, n_epochs=3, seeds=range(2), sweep_specs=specs, nproc=2)
+    assert json.dumps(r1, sort_keys=True) == json.dumps(r2, sort_keys=True)  # parallel == serial

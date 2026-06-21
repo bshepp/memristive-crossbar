@@ -67,3 +67,57 @@ def _unit_result(rule, axis, value, H, a_base, V_drive, n_epochs, seeds, beta, t
     else:
         raise ValueError(f"unknown rule {rule!r}")
     return {"rule": rule, "axis": axis, "value": value, **sw}
+
+
+_RULES = ("manhattan", "coupled")
+
+
+def _run_unit(spec):
+    """Top-level Pool worker: unpack a spec dict into _unit_result (picklable boundary)."""
+    return _unit_result(**spec)
+
+
+def run_ablation(H=8, a_base=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), beta=0.1, target=0.3,
+                 sweep_specs=None, hard_cfg=None, nproc=1):
+    """Both-rules per-gate ablation + leave-one-out table on parity-3. Outcome recorded, not asserted.
+    nproc>1 runs the pure units across processes; the result is bit-identical to nproc=1."""
+    sweep_specs = _DEFAULT_SWEEPS if sweep_specs is None else sweep_specs
+    hard_cfg = _DEFAULT_HARD if hard_cfg is None else hard_cfg
+    seeds = list(seeds)
+    shared = dict(H=H, a_base=a_base, V_drive=V_drive, n_epochs=n_epochs, seeds=seeds,
+                  beta=beta, target=target)
+
+    # leave-one-out configs: hard baseline, then hard minus each non-ideality (gate -> IDEAL)
+    sub_specs = [("full device (hard)", dataclasses.asdict(hard_cfg))]
+    for gate in _GATES:
+        cfgkw = dataclasses.asdict(dataclasses.replace(hard_cfg, **{gate: getattr(IDEAL, gate)}))
+        sub_specs.append((f"- {gate}", cfgkw))
+
+    work = []
+    for rule in _RULES:
+        for axis, vals in sweep_specs.items():
+            for v in vals:
+                work.append({"rule": rule, "axis": axis, "value": v, "base_cfg_kw": {}, **shared})
+        for label, cfgkw in sub_specs:
+            work.append({"rule": rule, "axis": "_identity", "value": label, "base_cfg_kw": cfgkw, **shared})
+
+    if nproc and nproc > 1:
+        with mp.Pool(nproc) as pool:
+            results = pool.map(_run_unit, work)            # Pool.map preserves input order
+    else:
+        results = [_run_unit(w) for w in work]
+
+    sweeps = {rule: {axis: [] for axis in sweep_specs} for rule in _RULES}
+    subtractive = {rule: [] for rule in _RULES}
+    audit = {}
+    for r in results:
+        rule, axis = r["rule"], r["axis"]
+        audit[rule] = r["audit"]
+        if axis == "_identity":
+            subtractive[rule].append({"cond": r["value"], "sep_mean": r["sep_mean"],
+                                      "final_mean": r["final_mean"], "frac_pass": r["frac_pass"]})
+        else:
+            sweeps[rule][axis].append({"value": r["value"], "sep_mean": r["sep_mean"],
+                                       "final_mean": r["final_mean"], "frac_pass": r["frac_pass"]})
+    return {"H": H, "a_base": a_base, "n_epochs": n_epochs, "n_seeds": len(seeds), "beta": beta,
+            "sweeps": sweeps, "subtractive": subtractive, "audit": audit}
