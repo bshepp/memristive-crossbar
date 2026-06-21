@@ -121,3 +121,19 @@ def run_ablation(H=8, a_base=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), be
                                        "final_mean": r["final_mean"], "frac_pass": r["frac_pass"]})
     return {"H": H, "a_base": a_base, "n_epochs": n_epochs, "n_seeds": len(seeds), "beta": beta,
             "sweeps": sweeps, "subtractive": subtractive, "audit": audit}
+
+
+def _first_foreclosure(rows, thresh=0.5):
+    """The first swept value whose frac_pass falls below `thresh` (the foreclosure cliff), or None."""
+    return next((r["value"] for r in rows if r["frac_pass"] < thresh), None)
+
+
+def cliff_table(result):
+    """Per-axis foreclosure comparison: Manhattan vs coupled first-foreclosure value, and whether the
+    binding (first-foreclosure) point is the same. Pure post-processing; outcome recorded, not asserted."""
+    out = []
+    for axis in result["sweeps"]["manhattan"]:
+        m = _first_foreclosure(result["sweeps"]["manhattan"][axis])
+        c = _first_foreclosure(result["sweeps"]["coupled"][axis])
+        out.append({"axis": axis, "manhattan_cliff": m, "coupled_cliff": c, "same": m == c})
+    return out

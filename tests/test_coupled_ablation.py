@@ -68,3 +68,22 @@ def test_run_ablation_structure_and_parallel_determinism():
 
     r2 = ca.run_ablation(H=4, n_epochs=3, seeds=range(2), sweep_specs=specs, nproc=2)
     assert json.dumps(r1, sort_keys=True) == json.dumps(r2, sort_keys=True)  # parallel == serial
+
+
+def test_cliff_table_finds_foreclosure_and_same_flag():
+    result = {"sweeps": {
+        "manhattan": {"n_levels": [{"value": 0, "frac_pass": 1.0},
+                                   {"value": 16, "frac_pass": 0.0}],
+                      "asym": [{"value": 1.0, "frac_pass": 1.0},
+                               {"value": 0.1, "frac_pass": 1.0}]},
+        "coupled":   {"n_levels": [{"value": 0, "frac_pass": 1.0},
+                                   {"value": 16, "frac_pass": 0.3}],
+                      "asym": [{"value": 1.0, "frac_pass": 1.0},
+                               {"value": 0.1, "frac_pass": 0.0}]}}}
+    ct = {row["axis"]: row for row in ca.cliff_table(result)}
+    assert ct["n_levels"]["manhattan_cliff"] == 16
+    assert ct["n_levels"]["coupled_cliff"] == 16
+    assert ct["n_levels"]["same"] is True            # both foreclose at 16
+    assert ct["asym"]["manhattan_cliff"] is None     # manhattan never forecloses on asym here
+    assert ct["asym"]["coupled_cliff"] == 0.1        # coupled does
+    assert ct["asym"]["same"] is False
