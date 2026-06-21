@@ -181,6 +181,26 @@ def test_cliff_table_ratio_and_foreclosure():
     assert abs(ct["coupled_over_manhattan"] - 0.5) < 1e-12     # coupled forecloses at half the sigma
 
 
+def test_cliff_table_ratio_handles_zero_and_none_cliffs():
+    # coupled forecloses at train_sigma=0.0 (clean training), manhattan at 0.05 -> ratio is a real 0.0,
+    # NOT None (0.0-cliff is a real foreclosure, opposite of "never forecloses").
+    res_zero = {"head_to_head": {
+        "manhattan_sign": [{"train_sigma": 0.0, "frac_pass": 1.0}, {"train_sigma": 0.05, "frac_pass": 0.0}],
+        "coupled_sign": [{"train_sigma": 0.0, "frac_pass": 0.0}, {"train_sigma": 0.05, "frac_pass": 0.0}],
+        "coupled_magnitude": [{"train_sigma": 0.0, "frac_pass": 0.0}]}}
+    ct = rn.cliff_table(res_zero)
+    assert ct["coupled_sign_cliff"] == 0.0
+    assert ct["coupled_over_manhattan"] == 0.0          # real foreclosure-at-0, not None
+    # manhattan never forecloses -> ratio is None (no meaningful comparison)
+    res_none = {"head_to_head": {
+        "manhattan_sign": [{"train_sigma": 0.0, "frac_pass": 1.0}, {"train_sigma": 0.05, "frac_pass": 1.0}],
+        "coupled_sign": [{"train_sigma": 0.0, "frac_pass": 1.0}, {"train_sigma": 0.05, "frac_pass": 0.0}],
+        "coupled_magnitude": [{"train_sigma": 0.0, "frac_pass": 1.0}]}}
+    ct2 = rn.cliff_table(res_none)
+    assert ct2["manhattan_sign_cliff"] is None
+    assert ct2["coupled_over_manhattan"] is None
+
+
 def test_beta_scaling_table_reads_grid_per_beta():
     result = {"beta": 0.1, "sigmas": [0.0, 0.05], "betas": [0.05, 0.1], "grid": {"sign": [
         {"beta": 0.05, "train_sigma": 0.0, "frac_pass": 1.0}, {"beta": 0.05, "train_sigma": 0.05, "frac_pass": 0.0},

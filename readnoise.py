@@ -229,12 +229,13 @@ def _first_foreclosure(rows, thresh=0.5, key="train_sigma"):
 def cliff_table(result):
     """Headline: first-foreclosure train_sigma for each series at default beta, plus the coupled/Manhattan
     ratio (<<1 => coupled binds sooner => CONFIRMED; ~1 => REFUTED). Pure post-processing; recorded, not
-    asserted."""
+    asserted. A None ratio means manhattan never forecloses in the swept range (or forecloses at
+    train_sigma=0); read the individual cliffs above it."""
     h = result["head_to_head"]
     m = _first_foreclosure(h["manhattan_sign"])
     cs = _first_foreclosure(h["coupled_sign"])
     cm = _first_foreclosure(h["coupled_magnitude"])
-    ratio = (cs / m) if (m and cs) else None
+    ratio = (cs / m) if (m not in (None, 0) and cs is not None) else None
     return {"manhattan_sign_cliff": m, "coupled_sign_cliff": cs,
             "coupled_magnitude_cliff": cm, "coupled_over_manhattan": ratio}
 
@@ -290,7 +291,8 @@ def main(argv=None):
     print(f"  manhattan_sign      cliff = {ct['manhattan_sign_cliff']}")
     print(f"  coupled_sign        cliff = {ct['coupled_sign_cliff']}")
     print(f"  coupled_magnitude   cliff = {ct['coupled_magnitude_cliff']}")
-    print(f"  coupled/manhattan ratio   = {ct['coupled_over_manhattan']}  (<<1 => coupled binds sooner)")
+    print(f"  coupled/manhattan ratio   = {ct['coupled_over_manhattan']}  "
+          f"(<<1 => coupled binds sooner; None => manhattan robust across range — see cliffs above)")
     print("\n-- Effect A: coupled-sign cliff vs beta (smaller beta should foreclose earlier) --")
     for row in beta_scaling_table(res):
         print(f"  beta={row['beta']:<6} cliff(train_sigma) = {row['coupled_sign_cliff']}")
