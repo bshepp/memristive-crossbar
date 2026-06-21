@@ -38,3 +38,32 @@ def _coupled_sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds, s_fn, b
             snr_hits += 1
     return {"sep_mean": float(np.mean(seps)), "sep_per_seed": [float(v) for v in seps],
             "final_mean": float(np.mean(finals)), "frac_pass": snr_hits / len(list(seps)), "audit": audit}
+
+
+def _unit_cocontent(axis, value, a_base):
+    """The co-content density for a unit: tracks the swept `a` on the 'a' axis, else fixed at a_base.
+    (The coupled rule's local quantity must match the physics' read-nonlinearity.)"""
+    return make_cocontent(value if axis == "a" else a_base)
+
+
+def _unit_result(rule, axis, value, H, a_base, V_drive, n_epochs, seeds, beta, target, base_cfg_kw):
+    """ONE ablation unit -- a pure function of PRIMITIVES ONLY (picklable; Windows-spawn-safe). Rebuilds
+    topo/task/cfg/phi/s_fn, runs one rule's per-config sweep, returns a tagged row.
+    axis=='_identity' runs DeviceConfig(**base_cfg_kw) as-is (leave-one-out rows)."""
+    topo = build_full_diff(H)
+    X, y = parity3_data()
+    base_cfg = DeviceConfig(**base_cfg_kw)
+    if axis == "_identity":
+        cfg, (phi, dphi) = base_cfg, make_read_nonlinearity(a_base)
+    else:
+        cfg, phi, dphi = apply_axis(axis, value, base_cfg, a_base=a_base)
+    s_fn = _unit_cocontent(axis, value, a_base)
+    seeds = list(seeds)
+    if rule == "manhattan":
+        sw = _sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds)
+    elif rule == "coupled":
+        sw = _coupled_sweep(cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds, s_fn,
+                            beta=beta, target=target)
+    else:
+        raise ValueError(f"unknown rule {rule!r}")
+    return {"rule": rule, "axis": axis, "value": value, **sw}

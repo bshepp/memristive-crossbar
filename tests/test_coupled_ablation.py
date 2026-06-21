@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 
+from ablation import apply_axis, _DEFAULT_HARD
 from crossbar import build_full_diff, make_read_nonlinearity, make_cocontent
 from memristor import DeviceConfig
 from task import parity3_data
@@ -19,3 +20,36 @@ def test_coupled_sweep_keys_and_audit():
     assert r["audit"]["error_site"] == "on_array_local"
     assert r["audit"]["increment_site"] == "physical_pulse"
     assert len(r["sep_per_seed"]) == 2
+
+
+def test_unit_cocontent_tracks_a_axis_only():
+    s_swept = ca._unit_cocontent("a", 0.2, 0.4)
+    s_fixed = ca._unit_cocontent("drift", 0.05, 0.4)
+    u = 0.7
+    assert s_swept(u) == make_cocontent(0.2)(u)     # 'a' axis -> co-content tracks the swept a
+    assert s_fixed(u) == make_cocontent(0.4)(u)     # other axes -> held at a_base
+    assert s_swept(u) != make_cocontent(0.4)(u)     # and differs from the a_base co-content
+
+
+def test_apply_axis_does_not_mutate_base():
+    base = DeviceConfig()
+    before = dataclasses.asdict(base)
+    apply_axis("n_levels", 16, base)
+    assert dataclasses.asdict(base) == before        # apply_axis is pure (dataclasses.replace)
+
+
+def test_unit_result_deterministic():
+    kw = dict(rule="coupled", axis="drift", value=0.005, H=4, a_base=0.4, V_drive=1.5,
+              n_epochs=3, seeds=[0, 1], beta=0.1, target=0.3, base_cfg_kw={})
+    a = ca._unit_result(**kw)
+    b = ca._unit_result(**kw)
+    assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+    assert a["rule"] == "coupled" and a["axis"] == "drift" and a["value"] == 0.005
+
+
+def test_unit_result_identity_runs_base_cfg():
+    r = ca._unit_result("manhattan", "_identity", "full device (hard)", H=4, a_base=0.4, V_drive=1.5,
+                        n_epochs=3, seeds=[0], beta=0.1, target=0.3,
+                        base_cfg_kw=dataclasses.asdict(_DEFAULT_HARD))
+    assert r["rule"] == "manhattan" and r["axis"] == "_identity" and r["value"] == "full device (hard)"
+    assert set(r) >= {"sep_mean", "final_mean", "frac_pass", "sep_per_seed", "audit"}
