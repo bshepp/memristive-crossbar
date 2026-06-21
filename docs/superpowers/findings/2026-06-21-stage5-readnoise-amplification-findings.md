@@ -17,6 +17,14 @@ difference of **two** independent physical relaxations); `increment_site=physica
 pulse scheme is held at **sign** for the head-to-head so the comparison isolates *who computes the update*,
 not pulse magnitude.
 
+> **Follow-up (resolved):** this run's σ grid floored at 0.01, leaving the coupled cliff, the β-rescue
+> mechanism, and the practicality question unresolved (see Interpretation §β and §licenses). **Stage 5.x**
+> (`2026-06-21-stage5x-finer-sigma-findings.md`) resolves all three with a log grid down to 1e-5: the
+> β-rescue and magnitude-robustness are **confirmed** (the "10×" and "magnitude null" below are grid-floor
+> artifacts — the true divergence at default β is ~10⁴×), but the best-case coupled tolerance (~1e-4) is
+> **~100× below realistic device read noise**, so on-array contrastive learning is **foreclosed in
+> practice** on this substrate. Read the numbers below as Stage 5's coarse-grid view, sharpened by 5.x.
+
 ---
 
 ## Observed

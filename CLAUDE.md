@@ -141,13 +141,21 @@ dependency order:
   flip is FREE under clean training (Verdicts #3 / 4.x) but COSTLY under noisy training** — the one place
   *who computes the update* is decisive. The only edit to a verified module was a backward-compatible
   `apply_pulse(scale=…)` for the mean-normalized **magnitude-pulse** variant (Effect B: doubles *clean*
-  separation 0.185 vs 0.092, but identical noise cliff — null for robustness). The pre-registered
-  **β-scaling** prediction (Effect A) was **NOT confirmed**: the coupled cliff is flat at the σ-grid floor
-  (0.01) for all β∈[0.02,0.5] — the divergence is robust but the β mechanism is unresolved (needs σ≪0.01).
-  `readnoise.py` **composes** the verified rules (`manhattan.py`/`coupled.py` byte-unchanged). **Future
-  work:** the **finer-σ sweep** (σ≪0.01 — resolve whether the contrastive double-read penalty is β-rescuable
-  below 1% read noise), read-noise-robust contrastive variants (multi-read averaging per relaxation), and
-  the Stage-3.x ν→0 co-design sweep. **Infra note:** GNU `nproc` honors `OMP_NUM_THREADS` — `infra/userdata.sh`
+  separation 0.185 vs 0.092). `readnoise.py` **composes** the verified rules (`manhattan.py`/`coupled.py`
+  byte-unchanged). **Stage 5.x — finer-σ resolution** (`readnoise.py --sigmas … --betas …` → `readnoise_fine_parity3.json`,
+  `docs/superpowers/findings/2026-06-21-stage5x-finer-sigma-findings.md`; Stage 5's σ grid floored at 0.01,
+  hiding the mechanism): with a log grid down to 1e-5, **both pre-registered effects CONFIRM** — the coupled
+  cliff **tracks β** (tolerance ∝ β, saturating ~β=0.5: the β/σ sign-SNR rescue is real) and the **magnitude
+  pulse is ~3× more read-noise robust** than sign (Stage 5's "10×" and "magnitude null" were grid-floor
+  artifacts; the **true divergence at default β is ~10⁴×**). **Decisive practical verdict:** even the
+  best-case coupled tolerance (~1e-4, β=1.0 + magnitude) is **~100× below realistic device read noise
+  (`cfg.sigma_read`=1e-2)**, and read-averaging can't close it (needs K~10⁴ reads/relaxation) — so **on-array
+  contrastive learning is FORECLOSED in practice on this substrate** (Verdict #4 sharpened from "costly" to
+  "foreclosed under realistic training read noise"). Manhattan (off-array gradient sign, no read-difference)
+  stays robust at 1% read noise. The `--sigmas`/`--betas` CLI flags were added for reproducible custom sweeps.
+  **Future work:** the **Stage-3.x ν→0 pulse co-design sweep** (orthogonal; the read-noise question is now
+  answered end-to-end — clean-training: flip free; noisy-training: flip foreclosed at realistic read noise).
+  **Infra note:** GNU `nproc` honors `OMP_NUM_THREADS` — `infra/userdata.sh`
   uses `nproc --all` (a gotcha latent in siblings 03/04/05; candidate for the `00` commons).
 - **Process:** use the superpowers skills (`brainstorming` → `writing-plans` →
   `subagent-driven-development`/TDD → two-stage review), matched to stakes. Commit after a task's tests

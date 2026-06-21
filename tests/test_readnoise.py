@@ -217,3 +217,14 @@ def test_main_quick_writes_json(tmp_path):
     assert data["audit"]["coupled_sign"]["error_site"] == "on_array_local"
     assert data["audit"]["manhattan_sign"]["error_site"] == "off_array_cpu"
     # low bar: structure only -- no PASS/FORECLOSE assertion (outcomes recorded, not asserted)
+
+
+def test_main_custom_sigmas_betas_flags(tmp_path):
+    # --sigmas/--betas override the default grid (reproducible custom sweeps, e.g. the finer-sigma follow-up).
+    out = tmp_path / "f.json"
+    rn.main(["--sigmas", "0,0.001,0.01", "--betas", "0.1,1.0", "--epochs", "3", "--seeds", "2",
+             "--out", str(out)])
+    data = json.loads(out.read_text())
+    assert data["sigmas"] == [0.0, 0.001, 0.01]                 # parsed + threaded to run_readnoise
+    assert data["betas"] == [0.1, 1.0]
+    assert [r["train_sigma"] for r in data["head_to_head"]["manhattan_sign"]] == [0.0, 0.001, 0.01]

@@ -272,13 +272,21 @@ def main(argv=None):
     ap.add_argument("--epochs", type=int, default=300)
     ap.add_argument("--seeds", type=int, default=10)
     ap.add_argument("--quick", action="store_true", help="tiny local smoke (few sigmas/betas/seeds/epochs)")
+    ap.add_argument("--sigmas", default=None,
+                    help="comma-separated train_sigma grid (overrides DEFAULT_SIGMAS), e.g. 0,1e-4,1e-3,1e-2")
+    ap.add_argument("--betas", default=None,
+                    help="comma-separated beta grid (overrides DEFAULT_BETAS), e.g. 0.1,0.5,1.0")
     args = ap.parse_args(argv)
+
+    sigmas = [float(x) for x in args.sigmas.split(",")] if args.sigmas else None
+    betas = [float(x) for x in args.betas.split(",")] if args.betas else None
 
     if args.quick:
         res = run_readnoise(H=8, n_epochs=20, seeds=range(2), sigmas=_QUICK["sigmas"],
                             betas=_QUICK["betas"], nproc=args.nproc)
     else:
-        res = run_readnoise(n_epochs=args.epochs, seeds=range(args.seeds), nproc=args.nproc)
+        res = run_readnoise(n_epochs=args.epochs, seeds=range(args.seeds), nproc=args.nproc,
+                            sigmas=sigmas, betas=betas)
 
     ct = cliff_table(res)
     print("=" * 78)
