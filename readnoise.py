@@ -132,3 +132,90 @@ def train_coupled_noisy(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=300, seed=
     final_mean, _ = evaluate_separation(topo, g, X, y, phi, dphi, V_drive, cfg, rng)
     return {"g": best_g, "separation": float(sep_mean), "final_separation": float(final_mean),
             "curve": curve, "audit": audit}
+
+
+DEFAULT_SIGMAS = [0.0, 0.01, 0.02, 0.05, 0.1, 0.2]      # training read-noise fraction of span
+DEFAULT_BETAS = [0.02, 0.05, 0.1, 0.2, 0.5]
+
+
+def _readnoise_sweep(rule, mode, cfg, topo, X, y, phi, dphi, V_drive, n_epochs, seeds, s_fn,
+                     beta, target, train_sigma):
+    """Run one rule/mode over seeds at fixed (beta, train_sigma); clean-eval each via evaluate_separation;
+    count SNR>=3 PASSes. Fresh constant-seed eval RNG -> pure function (determinism + safe parallelism)."""
+    seps, finals, hits = [], [], 0
+    rng = np.random.default_rng(12345)
+    audit = None
+    seeds = list(seeds)
+    for s in seeds:
+        if rule == "manhattan":
+            res = train_manhattan_noisy(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=n_epochs,
+                                        seed=int(s), target=target, train_sigma=train_sigma)
+        elif rule == "coupled":
+            res = train_coupled_noisy(topo, X, y, phi, dphi, V_drive, cfg, n_epochs=n_epochs,
+                                      seed=int(s), target=target, beta=beta, s_fn=s_fn,
+                                      train_sigma=train_sigma, mode=mode)
+        else:
+            raise ValueError(f"unknown rule {rule!r}")
+        audit = res["audit"]
+        finals.append(res["final_separation"])
+        sep, floor = evaluate_separation(topo, res["g"], X, y, phi, dphi, V_drive, cfg, rng)
+        seps.append(sep)
+        if verdict(sep, floor)["status"] == "PASS":
+            hits += 1
+    return {"sep_mean": float(np.mean(seps)), "sep_per_seed": [float(v) for v in seps],
+            "final_mean": float(np.mean(finals)), "frac_pass": hits / len(seeds), "audit": audit}
+
+
+def _unit_result(rule, mode, train_sigma, beta, H, a, V_drive, n_epochs, seeds, target):
+    """ONE sweep unit -- a pure function of PRIMITIVES ONLY (picklable; Windows-spawn-safe). Rebuilds
+    topo/task/cfg/phi/s_fn and runs one (rule, mode, train_sigma, beta) column. Returns a tagged row."""
+    topo = build_full_diff(H)
+    X, y = parity3_data()
+    cfg = DeviceConfig()
+    phi, dphi = make_read_nonlinearity(a)
+    s_fn = make_cocontent(a)
+    sw = _readnoise_sweep(rule, mode, cfg, topo, X, y, phi, dphi, V_drive, n_epochs, list(seeds),
+                          s_fn, beta, target, train_sigma)
+    return {"rule": rule, "mode": mode, "train_sigma": train_sigma, "beta": beta, **sw}
+
+
+def _run_unit(spec):
+    """Top-level Pool worker: unpack a spec dict into _unit_result (picklable boundary)."""
+    return _unit_result(**spec)
+
+
+def run_readnoise(H=8, a=0.4, V_drive=1.5, n_epochs=300, seeds=range(10), beta=0.1, target=0.3,
+                  sigmas=None, betas=None, nproc=1):
+    """Stage-5: read-noise-in-training head-to-head (Manhattan vs coupled, both sign-pulse) + the coupled
+    sigma x beta grid (Effect A) + a coupled magnitude-pulse variant (Effect B). Outcome recorded, not
+    asserted. nproc>1 runs the pure units across processes; the result is bit-identical to nproc=1."""
+    sigmas = DEFAULT_SIGMAS if sigmas is None else list(sigmas)
+    betas = DEFAULT_BETAS if betas is None else list(betas)
+    if beta not in betas:
+        betas = sorted(set(betas) | {beta})
+    seeds = list(seeds)
+    shared = dict(H=H, a=a, V_drive=V_drive, n_epochs=n_epochs, seeds=seeds, target=target)
+
+    work = []
+    for s in sigmas:                                       # manhattan: one column (no beta dependence)
+        work.append({"rule": "manhattan", "mode": "sign", "train_sigma": s, "beta": beta, **shared})
+    for mode in ("sign", "magnitude"):                     # coupled grid: mode x beta x sigma
+        for b in betas:
+            for s in sigmas:
+                work.append({"rule": "coupled", "mode": mode, "train_sigma": s, "beta": b, **shared})
+
+    if nproc and nproc > 1:
+        with mp.Pool(nproc) as pool:
+            results = pool.map(_run_unit, work)            # Pool.map preserves input order
+    else:
+        results = [_run_unit(w) for w in work]
+
+    man = [r for r in results if r["rule"] == "manhattan"]
+    grid = {"sign": [r for r in results if r["rule"] == "coupled" and r["mode"] == "sign"],
+            "magnitude": [r for r in results if r["rule"] == "coupled" and r["mode"] == "magnitude"]}
+    head = {"manhattan_sign": man,
+            "coupled_sign": [r for r in grid["sign"] if r["beta"] == beta],
+            "coupled_magnitude": [r for r in grid["magnitude"] if r["beta"] == beta]}
+    audit = {k: (v[0]["audit"] if v else None) for k, v in head.items()}
+    return {"H": H, "a": a, "n_epochs": n_epochs, "n_seeds": len(seeds), "beta": beta,
+            "sigmas": sigmas, "betas": betas, "head_to_head": head, "grid": grid, "audit": audit}

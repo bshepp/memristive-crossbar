@@ -122,3 +122,46 @@ def test_train_coupled_noisy_runs_with_noise_and_magnitude():
     assert set(r) == {"g", "separation", "final_separation", "curve", "audit"}
     assert r["audit"]["rule"] == "coupled_learning_mag"
     assert len(r["curve"]) == 4
+
+
+import json
+
+
+def test_readnoise_sweep_keys_and_audit():
+    topo = build_full_diff(4)
+    X, y = parity3_data()
+    phi, dphi = make_read_nonlinearity(0.4)
+    s_fn = make_cocontent(0.4)
+    r = rn._readnoise_sweep("coupled", "sign", DeviceConfig(), topo, X, y, phi, dphi, 1.5,
+                            4, [0, 1], s_fn, 0.1, 0.3, 0.05)
+    assert set(r) == {"sep_mean", "sep_per_seed", "final_mean", "frac_pass", "audit"}
+    assert r["audit"]["error_site"] == "on_array_local"
+    assert len(r["sep_per_seed"]) == 2
+
+
+def test_unit_result_deterministic_and_tagged():
+    kw = dict(rule="coupled", mode="magnitude", train_sigma=0.05, beta=0.1, H=4, a=0.4, V_drive=1.5,
+              n_epochs=3, seeds=[0, 1], target=0.3)
+    a = rn._unit_result(**kw)
+    b = rn._unit_result(**kw)
+    assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+    assert a["rule"] == "coupled" and a["mode"] == "magnitude" and a["train_sigma"] == 0.05
+
+
+def test_run_readnoise_structure_and_parallel_determinism():
+    sig = [0.0, 0.1]
+    bet = [0.05, 0.1]
+    r1 = rn.run_readnoise(H=4, n_epochs=3, seeds=range(2), beta=0.1, sigmas=sig, betas=bet, nproc=1)
+    assert set(r1["head_to_head"]) == {"manhattan_sign", "coupled_sign", "coupled_magnitude"}
+    assert set(r1["grid"]) == {"sign", "magnitude"}
+    # manhattan: one row per sigma; coupled grid: |modes| handled separately, |betas|*|sigmas| each
+    assert [row["train_sigma"] for row in r1["head_to_head"]["manhattan_sign"]] == sig
+    assert len(r1["grid"]["sign"]) == len(bet) * len(sig)
+    # head_to_head coupled columns are the grid sliced at default beta
+    assert all(row["beta"] == 0.1 for row in r1["head_to_head"]["coupled_sign"])
+    assert [row["train_sigma"] for row in r1["head_to_head"]["coupled_sign"]] == sig
+    assert r1["audit"]["coupled_sign"]["error_site"] == "on_array_local"
+    assert r1["audit"]["manhattan_sign"]["error_site"] == "off_array_cpu"
+
+    r2 = rn.run_readnoise(H=4, n_epochs=3, seeds=range(2), beta=0.1, sigmas=sig, betas=bet, nproc=2)
+    assert json.dumps(r1, sort_keys=True) == json.dumps(r2, sort_keys=True)  # parallel == serial
