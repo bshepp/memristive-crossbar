@@ -1,0 +1,699 @@
+{
+  "H": 8,
+  "a_base": 0.4,
+  "n_epochs": 300,
+  "n_seeds": 10,
+  "beta": 0.1,
+  "sweeps": {
+    "manhattan": {
+      "nonlin": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.3014472705071848,
+          "final_mean": 0.2693330685732055,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 1.0,
+          "sep_mean": 0.31765575844277916,
+          "final_mean": 0.2949599409822872,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 2.0,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 4.0,
+          "sep_mean": -0.015813712394003573,
+          "final_mean": -0.020412294823971253,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 8.0,
+          "sep_mean": -0.014920481088582047,
+          "final_mean": -0.03175898291644604,
+          "frac_pass": 0.0
+        }
+      ],
+      "asym": [
+        {
+          "value": 1.0,
+          "sep_mean": 0.17265972231443055,
+          "final_mean": 0.1699671819981022,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.7,
+          "sep_mean": 0.14100232475888008,
+          "final_mean": 0.1371390440523473,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.5,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.3,
+          "sep_mean": 0.042660133007465934,
+          "final_mean": 0.039250852656184256,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": 0.004156640274512169,
+          "final_mean": 0.0041405855500227864,
+          "frac_pass": 0.0
+        }
+      ],
+      "n_levels": [
+        {
+          "value": 0,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 64,
+          "sep_mean": -0.02021435347945175,
+          "final_mean": -0.03175372100773799,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 32,
+          "sep_mean": -0.018259523928295964,
+          "final_mean": -0.020381986497551217,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 16,
+          "sep_mean": -0.03214746828873213,
+          "final_mean": -0.031922267574630486,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 8,
+          "sep_mean": -0.06836433885660462,
+          "final_mean": -0.06830467834555037,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 4,
+          "sep_mean": -0.15818411341762964,
+          "final_mean": -0.15802531635081613,
+          "frac_pass": 0.0
+        }
+      ],
+      "sigma_write": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.08198052643038682,
+          "final_mean": 0.07131941251311266,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.02,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.05,
+          "sep_mean": 0.12236413257145518,
+          "final_mean": 0.11903312297651676,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": 0.14299931745468544,
+          "final_mean": 0.1379734879572063,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.2,
+          "sep_mean": 0.15293342050090175,
+          "final_mean": 0.12751799650798595,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.4,
+          "sep_mean": 0.13073408816999563,
+          "final_mean": 0.06355775592702519,
+          "frac_pass": 1.0
+        }
+      ],
+      "sigma_read": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.08873570604504506,
+          "final_mean": 0.07357796752692798,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.01,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.02,
+          "sep_mean": 0.07252723780419765,
+          "final_mean": 0.0644788692541787,
+          "frac_pass": 0.7
+        },
+        {
+          "value": 0.05,
+          "sep_mean": 0.036341461985323155,
+          "final_mean": 0.03420410702926536,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": -0.01782102375311083,
+          "final_mean": -0.017264311566235997,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.2,
+          "sep_mean": -0.1185090462812876,
+          "final_mean": -0.1148067967584154,
+          "frac_pass": 0.0
+        }
+      ],
+      "drift": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.001,
+          "sep_mean": 0.04606114715899158,
+          "final_mean": 0.038451485745560766,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.005,
+          "sep_mean": 0.012803545454233284,
+          "final_mean": 0.009894670844254782,
+          "frac_pass": 0.3
+        },
+        {
+          "value": 0.01,
+          "sep_mean": -0.006968114533428505,
+          "final_mean": -0.008485771219613438,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.05,
+          "sep_mean": -0.02011311153671958,
+          "final_mean": -0.0359131013857565,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": -0.01946442025874148,
+          "final_mean": -0.031028596551097753,
+          "frac_pass": 0.0
+        }
+      ],
+      "onoff": [
+        {
+          "value": 100.0,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 50.0,
+          "sep_mean": 0.07563715573575819,
+          "final_mean": 0.07017461253101458,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 20.0,
+          "sep_mean": 0.06897548161550508,
+          "final_mean": 0.06806175107236263,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 10.0,
+          "sep_mean": 0.06915099011202354,
+          "final_mean": 0.0682271276784517,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 5.0,
+          "sep_mean": 0.045804258936103,
+          "final_mean": 0.04535359411512513,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 2.0,
+          "sep_mean": 0.01644317453522475,
+          "final_mean": 0.016278745096404108,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 1.1,
+          "sep_mean": -0.0006639138029460966,
+          "final_mean": -0.009663799409493815,
+          "frac_pass": 0.0
+        }
+      ],
+      "a": [
+        {
+          "value": 0.4,
+          "sep_mean": 0.0828284980416027,
+          "final_mean": 0.07109751319488097,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.2,
+          "sep_mean": 0.07056228573889803,
+          "final_mean": 0.06849394832889688,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": -0.028520821895859853,
+          "final_mean": -0.0461801114965382,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.05,
+          "sep_mean": -0.03024996631747784,
+          "final_mean": -0.04119789222883054,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.0,
+          "sep_mean": -0.016259395331651345,
+          "final_mean": -0.02014422912373831,
+          "frac_pass": 0.0
+        }
+      ]
+    },
+    "coupled": {
+      "nonlin": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.29707137234308567,
+          "final_mean": 0.2641930758257366,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 1.0,
+          "sep_mean": 0.319826656077869,
+          "final_mean": 0.28848987059443776,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 2.0,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 4.0,
+          "sep_mean": -0.015776744320660237,
+          "final_mean": -0.018019142647916948,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 8.0,
+          "sep_mean": -0.014915458151109548,
+          "final_mean": -0.03186806567552274,
+          "frac_pass": 0.0
+        }
+      ],
+      "asym": [
+        {
+          "value": 1.0,
+          "sep_mean": 0.17055901503260382,
+          "final_mean": 0.16323990011410383,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.7,
+          "sep_mean": 0.1354734095009158,
+          "final_mean": 0.13024137436422165,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.5,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.3,
+          "sep_mean": 0.04351036897645733,
+          "final_mean": 0.0406343584969499,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": 0.004652305653882134,
+          "final_mean": 0.004437412830966287,
+          "frac_pass": 0.0
+        }
+      ],
+      "n_levels": [
+        {
+          "value": 0,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 64,
+          "sep_mean": -0.020384147100398837,
+          "final_mean": -0.03100527640002776,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 32,
+          "sep_mean": -0.018259523928295964,
+          "final_mean": -0.020381986497551217,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 16,
+          "sep_mean": -0.03214746828873213,
+          "final_mean": -0.031922267574630486,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 8,
+          "sep_mean": -0.06836433885660462,
+          "final_mean": -0.06830467834555037,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 4,
+          "sep_mean": -0.15818411341762964,
+          "final_mean": -0.15802531635081613,
+          "frac_pass": 0.0
+        }
+      ],
+      "sigma_write": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.08764202865934576,
+          "final_mean": 0.07405789887831699,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.02,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.05,
+          "sep_mean": 0.10883848773704326,
+          "final_mean": 0.09885043297166138,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": 0.1286883175112222,
+          "final_mean": 0.12476780323513556,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.2,
+          "sep_mean": 0.1481969249547718,
+          "final_mean": 0.12695337821853594,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.4,
+          "sep_mean": 0.1360252912834639,
+          "final_mean": 0.07078392672233899,
+          "frac_pass": 1.0
+        }
+      ],
+      "sigma_read": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.09838959737833161,
+          "final_mean": 0.08077871413256346,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.01,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.02,
+          "sep_mean": 0.08162641451900417,
+          "final_mean": 0.07120961152461446,
+          "frac_pass": 0.8
+        },
+        {
+          "value": 0.05,
+          "sep_mean": 0.046308477158285406,
+          "final_mean": 0.0405840778328446,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": -0.007891493900928939,
+          "final_mean": -0.01516697928506538,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.2,
+          "sep_mean": -0.10864526030649554,
+          "final_mean": -0.12615752229644117,
+          "frac_pass": 0.0
+        }
+      ],
+      "drift": [
+        {
+          "value": 0.0,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.001,
+          "sep_mean": 0.0556823898473849,
+          "final_mean": 0.05065314054893808,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.005,
+          "sep_mean": 0.014018441917947,
+          "final_mean": 0.012376308151344672,
+          "frac_pass": 0.5
+        },
+        {
+          "value": 0.01,
+          "sep_mean": -0.0062632443766372755,
+          "final_mean": -0.007808637120433703,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.05,
+          "sep_mean": -0.020337509903073227,
+          "final_mean": -0.035973042048158536,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": -0.01946629124127956,
+          "final_mean": -0.031309045885056744,
+          "frac_pass": 0.0
+        }
+      ],
+      "onoff": [
+        {
+          "value": 100.0,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 50.0,
+          "sep_mean": 0.07683088804660965,
+          "final_mean": 0.06964894138708973,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 20.0,
+          "sep_mean": 0.06803033727932409,
+          "final_mean": 0.06716491814248804,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 10.0,
+          "sep_mean": 0.06797585738463537,
+          "final_mean": 0.06781636724413664,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 5.0,
+          "sep_mean": 0.04668328320014985,
+          "final_mean": 0.04675732625700254,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 2.0,
+          "sep_mean": 0.010438374370513466,
+          "final_mean": 0.010361105680363452,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 1.1,
+          "sep_mean": -0.0006639138029460966,
+          "final_mean": -0.003899813464899033,
+          "frac_pass": 0.0
+        }
+      ],
+      "a": [
+        {
+          "value": 0.4,
+          "sep_mean": 0.09237943956128676,
+          "final_mean": 0.07723754054525567,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.2,
+          "sep_mean": 0.07592024676101694,
+          "final_mean": 0.06782212750203398,
+          "frac_pass": 1.0
+        },
+        {
+          "value": 0.1,
+          "sep_mean": -0.028242594156264123,
+          "final_mean": -0.04632213579369488,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.05,
+          "sep_mean": -0.029845802061517997,
+          "final_mean": -0.04204440129128622,
+          "frac_pass": 0.0
+        },
+        {
+          "value": 0.0,
+          "sep_mean": -0.016518968344580547,
+          "final_mean": -0.019223689639190033,
+          "frac_pass": 0.0
+        }
+      ]
+    }
+  },
+  "subtractive": {
+    "manhattan": [
+      {
+        "cond": "full device (hard)",
+        "sep_mean": -0.03326648063720661,
+        "final_mean": -0.032790762730833,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- nonlin",
+        "sep_mean": -0.03571687734955185,
+        "final_mean": -0.04141827650164759,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- asym",
+        "sep_mean": -0.03275098500179151,
+        "final_mean": -0.03278709632229292,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- n_levels",
+        "sep_mean": -0.021075909157284165,
+        "final_mean": -0.02119247237317575,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- sigma_write",
+        "sep_mean": -0.03487681242861455,
+        "final_mean": -0.03431396645614372,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- sigma_read",
+        "sep_mean": -0.03008767898042774,
+        "final_mean": -0.03008767898042774,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- drift",
+        "sep_mean": -0.033317330673663215,
+        "final_mean": -0.032838187828223724,
+        "frac_pass": 0.0
+      }
+    ],
+    "coupled": [
+      {
+        "cond": "full device (hard)",
+        "sep_mean": -0.03326648063720661,
+        "final_mean": -0.032790762730833,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- nonlin",
+        "sep_mean": -0.03626233896850145,
+        "final_mean": -0.04078417213992489,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- asym",
+        "sep_mean": -0.03275098500179151,
+        "final_mean": -0.03278709632229292,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- n_levels",
+        "sep_mean": -0.02083522268856695,
+        "final_mean": -0.021197098691131417,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- sigma_write",
+        "sep_mean": -0.03487681242861455,
+        "final_mean": -0.03431396645614372,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- sigma_read",
+        "sep_mean": -0.03008767898042774,
+        "final_mean": -0.03008767898042774,
+        "frac_pass": 0.0
+      },
+      {
+        "cond": "- drift",
+        "sep_mean": -0.033317330673663215,
+        "final_mean": -0.032838187828223724,
+        "frac_pass": 0.0
+      }
+    ]
+  },
+  "audit": {
+    "manhattan": {
+      "rule": "manhattan_sign",
+      "error_site": "off_array_cpu",
+      "increment_site": "physical_pulse"
+    },
+    "coupled": {
+      "rule": "coupled_learning",
+      "error_site": "on_array_local",
+      "increment_site": "physical_pulse"
+    }
+  }
+}

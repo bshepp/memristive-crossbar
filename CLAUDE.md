@@ -117,8 +117,20 @@ dependency order:
   device. The local update recovers `−∂E/∂g` at cosine 0.99+. **Two spec errata were found and corrected
   during build** (the nudge must be a current-injection *differential* pair, not conductance-to-rail; the
   local quantity is the **co-content** `∫phi·v dv`, not the power `phi·v²`) — see the spec §2.2/§2.3 errata.
-  **Future work:** the deferred coupled-column non-ideality ablation (does the local rule bind on a
-  different non-ideality than Manhattan?), and the Stage-3.x ν→0 co-design sweep.
+  **Stage 4.x** (the coupled-column non-ideality ablation; `coupled_ablation.py` → `coupled_ablation_parity3.json`,
+  `docs/superpowers/findings/2026-06-20-stage4x-coupled-column-ablation-findings.md`; first AWS infra in
+  `infra/`): a head-to-head per-gate ablation of both rules answers the Verdict-#3 follow-up — **the
+  device-non-ideality budget is a property of the substrate, not the learning rule.** Conductance
+  quantization binds *both* the coupled and Manhattan rules at ≤64 levels; all other cliffs match (drift
+  ~0.005–0.01, read noise ~0.05, `a≥0.2`; write noise benign/helpful), 7/8 axes identical (the 8th, drift,
+  is a single-point threshold straddle within seed noise). The leave-one-out confirms quantization is the
+  dominant binder for both. So the half→full co-location flip is free **across the whole budget**, not just
+  the default device; a coupled-learning chip and a Manhattan chip want the same device improvements. The
+  Manhattan column reproduces `ablation_parity3.json` exactly (built-in harness consistency check).
+  **Future work:** the **read-noise-amplification** hypothesis under *noisy training relaxations* (the one
+  place the rules could still diverge — needs departing from the clean-training convention), and the
+  Stage-3.x ν→0 co-design sweep. **Infra note:** GNU `nproc` honors `OMP_NUM_THREADS` — `infra/userdata.sh`
+  uses `nproc --all` (a gotcha latent in siblings 03/04/05; candidate for the `00` commons).
 - **Process:** use the superpowers skills (`brainstorming` → `writing-plans` →
   `subagent-driven-development`/TDD → two-stage review), matched to stakes. Commit after a task's tests
   pass; **commit/push only when the user asks.** Co-author trailer:
