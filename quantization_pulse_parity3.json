@@ -1,0 +1,811 @@
+{
+  "H": 8,
+  "a": 0.4,
+  "n_epochs": 300,
+  "n_seeds": 10,
+  "levels": [
+    8,
+    16,
+    32,
+    64,
+    128
+  ],
+  "nus": [
+    0.0,
+    0.5,
+    1.0,
+    2.0
+  ],
+  "dg0s": [
+    0.05,
+    0.1,
+    0.2
+  ],
+  "rows": [
+    {
+      "n_levels": 8,
+      "nu": 0.0,
+      "dG0": 0.05,
+      "sep_mean": -0.057248932725912374,
+      "final_mean": -0.05715755166028615,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 0.0,
+      "dG0": 0.1,
+      "sep_mean": -0.02809495168933272,
+      "final_mean": -0.030876024512119283,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 0.0,
+      "dG0": 0.2,
+      "sep_mean": -0.012944146949653457,
+      "final_mean": -0.22414142602414175,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 0.0,
+      "dG0": 0.05,
+      "sep_mean": -0.029186216181584918,
+      "final_mean": -0.042131952345477744,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 0.0,
+      "dG0": 0.1,
+      "sep_mean": 0.22967192187609645,
+      "final_mean": 0.16944264594416586,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 0.0,
+      "dG0": 0.2,
+      "sep_mean": 0.025859017851011506,
+      "final_mean": -0.06146023448900888,
+      "frac_pass": 0.2,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 0.0,
+      "dG0": 0.05,
+      "sep_mean": 0.2893060804071671,
+      "final_mean": 0.24156853761844932,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 0.0,
+      "dG0": 0.1,
+      "sep_mean": 0.13666258703944048,
+      "final_mean": 0.0665174762279472,
+      "frac_pass": 0.8,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 0.0,
+      "dG0": 0.2,
+      "sep_mean": -0.050715910777768734,
+      "final_mean": -0.08608544389412962,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 0.0,
+      "dG0": 0.05,
+      "sep_mean": 0.30002147706526505,
+      "final_mean": 0.25270749462630276,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 0.0,
+      "dG0": 0.1,
+      "sep_mean": 0.14525933293758214,
+      "final_mean": 0.056522498353446374,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 0.0,
+      "dG0": 0.2,
+      "sep_mean": -0.01028176560410065,
+      "final_mean": -0.08830458979990581,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 0.0,
+      "dG0": 0.05,
+      "sep_mean": 0.30801819212246523,
+      "final_mean": 0.2572953693329865,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 0.0,
+      "dG0": 0.1,
+      "sep_mean": 0.16640153507032532,
+      "final_mean": 0.08408430423172364,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 0.0,
+      "dG0": 0.2,
+      "sep_mean": -0.026522430003928205,
+      "final_mean": -0.0805303039477179,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 0.5,
+      "dG0": 0.05,
+      "sep_mean": -0.0746434305273885,
+      "final_mean": -0.07430663946348469,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 0.5,
+      "dG0": 0.1,
+      "sep_mean": -0.03267362725543356,
+      "final_mean": -0.04922891968152378,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 0.5,
+      "dG0": 0.2,
+      "sep_mean": -0.07247661956576634,
+      "final_mean": -0.2292340230664526,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 0.5,
+      "dG0": 0.05,
+      "sep_mean": -0.02708264810292993,
+      "final_mean": -0.03227354248757727,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 0.5,
+      "dG0": 0.1,
+      "sep_mean": -0.03848753293714298,
+      "final_mean": -0.1147514622608721,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 0.5,
+      "dG0": 0.2,
+      "sep_mean": 0.04648796992835572,
+      "final_mean": -0.017329185054669873,
+      "frac_pass": 0.3,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 0.5,
+      "dG0": 0.05,
+      "sep_mean": -0.02287846601097012,
+      "final_mean": -0.06606969262337743,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 0.5,
+      "dG0": 0.1,
+      "sep_mean": 0.21983946475081767,
+      "final_mean": 0.1609949834519401,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 0.5,
+      "dG0": 0.2,
+      "sep_mean": -0.0008089324402685401,
+      "final_mean": -0.08964075103408572,
+      "frac_pass": 0.1,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 0.5,
+      "dG0": 0.05,
+      "sep_mean": 0.23226965311642597,
+      "final_mean": 0.2134884068739457,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 0.5,
+      "dG0": 0.1,
+      "sep_mean": 0.2612898474516483,
+      "final_mean": 0.1828685432834825,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 0.5,
+      "dG0": 0.2,
+      "sep_mean": 0.020058975698000497,
+      "final_mean": -0.07065407916134153,
+      "frac_pass": 0.2,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 0.5,
+      "dG0": 0.05,
+      "sep_mean": 0.32468203444034993,
+      "final_mean": 0.28334965695812664,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 0.5,
+      "dG0": 0.1,
+      "sep_mean": 0.23367936220590582,
+      "final_mean": 0.19235256413475682,
+      "frac_pass": 0.9,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 0.5,
+      "dG0": 0.2,
+      "sep_mean": 0.03572629515969088,
+      "final_mean": -0.06317058456707875,
+      "frac_pass": 0.3,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 1.0,
+      "dG0": 0.05,
+      "sep_mean": -0.06900572592676275,
+      "final_mean": -0.0688588511761464,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 1.0,
+      "dG0": 0.1,
+      "sep_mean": -0.056174245027814415,
+      "final_mean": -0.056172997348011865,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 1.0,
+      "dG0": 0.2,
+      "sep_mean": -0.03001720853304072,
+      "final_mean": -0.06981278509684956,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 1.0,
+      "dG0": 0.05,
+      "sep_mean": -0.0338023650215843,
+      "final_mean": -0.03369587406319231,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 1.0,
+      "dG0": 0.1,
+      "sep_mean": -0.028808609264132517,
+      "final_mean": -0.08654562562262787,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 1.0,
+      "dG0": 0.2,
+      "sep_mean": -0.04775476799608387,
+      "final_mean": -0.12700266037735936,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 1.0,
+      "dG0": 0.05,
+      "sep_mean": -0.024347204912419797,
+      "final_mean": -0.031053102071184106,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 1.0,
+      "dG0": 0.1,
+      "sep_mean": 0.014189903160160975,
+      "final_mean": -0.00638539557077243,
+      "frac_pass": 0.7,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 1.0,
+      "dG0": 0.2,
+      "sep_mean": -0.029104069464066927,
+      "final_mean": -0.10895536214573723,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 1.0,
+      "dG0": 0.05,
+      "sep_mean": 0.041550121762397765,
+      "final_mean": 0.032847587744032326,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 1.0,
+      "dG0": 0.1,
+      "sep_mean": 0.0503993340247569,
+      "final_mean": 0.012028266776810298,
+      "frac_pass": 0.3,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 1.0,
+      "dG0": 0.2,
+      "sep_mean": -0.008034998488300138,
+      "final_mean": -0.10645952963628999,
+      "frac_pass": 0.1,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 1.0,
+      "dG0": 0.05,
+      "sep_mean": 0.15063670046756547,
+      "final_mean": 0.14402342248061253,
+      "frac_pass": 0.8,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 1.0,
+      "dG0": 0.1,
+      "sep_mean": 0.08776899632249505,
+      "final_mean": 0.05271988235120255,
+      "frac_pass": 0.4,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 1.0,
+      "dG0": 0.2,
+      "sep_mean": -0.0033991090327060193,
+      "final_mean": -0.11117421117067164,
+      "frac_pass": 0.1,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 2.0,
+      "dG0": 0.05,
+      "sep_mean": -0.0683643388566046,
+      "final_mean": -0.06830467834555037,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 2.0,
+      "dG0": 0.1,
+      "sep_mean": -0.06687531091392111,
+      "final_mean": -0.06665041999376163,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 8,
+      "nu": 2.0,
+      "dG0": 0.2,
+      "sep_mean": -0.03852594905059051,
+      "final_mean": -0.03845910947541847,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 2.0,
+      "dG0": 0.05,
+      "sep_mean": -0.032147468288732134,
+      "final_mean": -0.03192226757463047,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 2.0,
+      "dG0": 0.1,
+      "sep_mean": -0.027495672705446644,
+      "final_mean": -0.028876882468634492,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 16,
+      "nu": 2.0,
+      "dG0": 0.2,
+      "sep_mean": -0.03012946668515153,
+      "final_mean": -0.10092583125912317,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 2.0,
+      "dG0": 0.05,
+      "sep_mean": -0.018259523928295968,
+      "final_mean": -0.020381986497551217,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 2.0,
+      "dG0": 0.1,
+      "sep_mean": -0.025086999099773764,
+      "final_mean": -0.03235734602182911,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 32,
+      "nu": 2.0,
+      "dG0": 0.2,
+      "sep_mean": -0.028657385841784573,
+      "final_mean": -0.08595946366420434,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 2.0,
+      "dG0": 0.05,
+      "sep_mean": -0.020214353479451753,
+      "final_mean": -0.03175372100773799,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 2.0,
+      "dG0": 0.1,
+      "sep_mean": 0.015775293634522458,
+      "final_mean": 0.0035661042863238,
+      "frac_pass": 0.9,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 64,
+      "nu": 2.0,
+      "dG0": 0.2,
+      "sep_mean": 0.009819752648658742,
+      "final_mean": -0.028738966186803244,
+      "frac_pass": 0.2,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 2.0,
+      "dG0": 0.05,
+      "sep_mean": 0.004400090071750301,
+      "final_mean": 0.0018364192951344695,
+      "frac_pass": 0.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 2.0,
+      "dG0": 0.1,
+      "sep_mean": 0.12739869760352945,
+      "final_mean": 0.11706577433231524,
+      "frac_pass": 1.0,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    },
+    {
+      "n_levels": 128,
+      "nu": 2.0,
+      "dG0": 0.2,
+      "sep_mean": 0.06358341305801504,
+      "final_mean": 0.019395639235150346,
+      "frac_pass": 0.4,
+      "audit": {
+        "rule": "manhattan_sign",
+        "error_site": "off_array_cpu",
+        "increment_site": "physical_pulse"
+      }
+    }
+  ],
+  "audit": {
+    "rule": "manhattan_sign",
+    "error_site": "off_array_cpu",
+    "increment_site": "physical_pulse"
+  }
+}

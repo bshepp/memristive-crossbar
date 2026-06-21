@@ -101,9 +101,13 @@ dependency order:
   ~24× above the read-noise floor; `manhattan_parity3.json`). **Verdict #2** (Stage 3, the headline
   calibration result; `ablation.py` → `ablation_parity3.json`,
   `docs/superpowers/findings/2026-06-19-stage3-ablation-findings.md`): the **binding non-ideality is
-  conductance quantization** (≤16 levels is a genuine wall; the 64-level foreclosure is a fixed-pulse
-  mismatch recoverable by a larger pulse — Stage 3.x,
-  `docs/superpowers/findings/2026-06-19-stage3x-quantization-pulse-findings.md`), then drift and read noise; write noise is
+  conductance quantization** (the 64-level foreclosure is a fixed-pulse/grid mismatch recoverable by a
+  larger pulse — Stage 3.x, `docs/superpowers/findings/2026-06-19-stage3x-quantization-pulse-findings.md`;
+  and **ν→0 pulse co-design relaxes the resolution wall from ~6-bit (64 levels) to ~4-bit (16 levels)** —
+  `quantization_pulse.py` → `quantization_pulse_parity3.json`,
+  `docs/superpowers/findings/2026-06-21-stage3x-nu-codesign-findings.md` — leaving a hard *placement* floor
+  at ~3-bit/8 levels that no pulse shape clears: a flatter update keeps the effective step `dG0·(0.5)^ν`
+  above the grid step at coarser grids, escaping snap-back freezing), then drift and read noise; write noise is
   benign/helpful and dynamic range tolerant. The device's own read-nonlinearity **suffices at `a ≥ 0.2`**;
   the explicit **tiled periphery-neuron net** (`periphery.py` + `crossbar.build_tiled_periphery`) adds
   representability but **not** in-situ learnability under the Manhattan rule. The DE ceiling is replaced by
@@ -153,8 +157,12 @@ dependency order:
   contrastive learning is FORECLOSED in practice on this substrate** (Verdict #4 sharpened from "costly" to
   "foreclosed under realistic training read noise"). Manhattan (off-array gradient sign, no read-difference)
   stays robust at 1% read noise. The `--sigmas`/`--betas` CLI flags were added for reproducible custom sweeps.
-  **Future work:** the **Stage-3.x ν→0 pulse co-design sweep** (orthogonal; the read-noise question is now
-  answered end-to-end — clean-training: flip free; noisy-training: flip foreclosed at realistic read noise).
+  **Both follow-up threads are now CLOSED:** (a) the read-noise question end-to-end (clean training: flip
+  free; noisy training: flip **foreclosed** at realistic read noise — Stage 5/5.x); (b) the **ν→0 resolution
+  co-design** (resolution wall relaxes ~6-bit→~4-bit, hard floor ~3-bit — see Verdict #2 above). So `02`'s
+  two headline hardware constraints — conductance **resolution** (forgiving: pulse-shape-tunable to ~4-bit)
+  and **(contrastive) read-path noise** (unforgiving: forecloses on-array contrastive learning) — are jointly
+  mapped under co-design and move in *opposite* directions.
   **Infra note:** GNU `nproc` honors `OMP_NUM_THREADS` — `infra/userdata.sh`
   uses `nproc --all` (a gotcha latent in siblings 03/04/05; candidate for the `00` commons).
 - **Process:** use the superpowers skills (`brainstorming` → `writing-plans` →
