@@ -137,3 +137,49 @@ def cliff_table(result):
         c = _first_foreclosure(result["sweeps"]["coupled"][axis])
         out.append({"axis": axis, "manhattan_cliff": m, "coupled_cliff": c, "same": m == c})
     return out
+
+
+# A small, fast subset for --quick: the Stage-3 top binder (quantization) + one benign axis, so a local
+# end-to-end smoke runs in seconds before paying for the full EC2 sweep.
+_QUICK_SPECS = {"n_levels": [0, 16], "drift": [0.0, 0.05]}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Coupled-column non-ideality ablation (Stage-4.x).")
+    ap.add_argument("--nproc", type=int, default=1, help="parallel worker processes (units are pure)")
+    ap.add_argument("--out", default="coupled_ablation_parity3.json")
+    ap.add_argument("--epochs", type=int, default=300)
+    ap.add_argument("--seeds", type=int, default=10)
+    ap.add_argument("--quick", action="store_true", help="tiny local smoke (few axes/seeds/epochs)")
+    args = ap.parse_args(argv)
+
+    if args.quick:
+        res = run_ablation(H=8, n_epochs=20, seeds=range(2), sweep_specs=_QUICK_SPECS, nproc=args.nproc)
+    else:
+        res = run_ablation(n_epochs=args.epochs, seeds=range(args.seeds), nproc=args.nproc)
+
+    print("=" * 78)
+    print("STAGE 4.x -- coupled-column non-ideality ablation on parity-3 (audit x budget)")
+    print("=" * 78)
+    print(f"manhattan: {res['audit']['manhattan']['error_site']}    "
+          f"coupled: {res['audit']['coupled']['error_site']}    "
+          f"n_seeds={res['n_seeds']} n_epochs={res['n_epochs']} beta={res['beta']}")
+    print("\n-- per-gate first foreclosure (frac_pass<0.5): Manhattan vs coupled --")
+    print(f"  {'axis':<12}{'manhattan':>12}{'coupled':>12}   same binder?")
+    for row in cliff_table(res):
+        print(f"  {row['axis']:<12}{str(row['manhattan_cliff']):>12}{str(row['coupled_cliff']):>12}"
+              f"   {'yes' if row['same'] else 'NO'}")
+    print("\n-- leave-one-out (frac_pass | sep_mean): Manhattan vs coupled --")
+    man = {r["cond"]: r for r in res["subtractive"]["manhattan"]}
+    cou = {r["cond"]: r for r in res["subtractive"]["coupled"]}
+    for cond in man:
+        m, c = man[cond], cou[cond]
+        print(f"  {cond:<22}{m['frac_pass']:>5.2f} | {m['sep_mean']:>8.4f}    "
+              f"{c['frac_pass']:>5.2f} | {c['sep_mean']:>8.4f}")
+    with open(args.out, "w") as f:
+        json.dump(res, f, indent=2)
+    print(f"\nraw numbers -> {args.out}")
+
+
+if __name__ == "__main__":
+    main()

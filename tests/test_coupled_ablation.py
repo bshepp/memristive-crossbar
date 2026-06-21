@@ -87,3 +87,13 @@ def test_cliff_table_finds_foreclosure_and_same_flag():
     assert ct["asym"]["manhattan_cliff"] is None     # manhattan never forecloses on asym here
     assert ct["asym"]["coupled_cliff"] == 0.1        # coupled does
     assert ct["asym"]["same"] is False
+
+
+def test_main_quick_writes_json(tmp_path):
+    out = tmp_path / "q.json"
+    ca.main(["--quick", "--out", str(out)])
+    data = json.loads(out.read_text())
+    assert set(data["sweeps"]) == {"manhattan", "coupled"}
+    assert data["audit"]["coupled"]["error_site"] == "on_array_local"
+    assert data["audit"]["manhattan"]["error_site"] == "off_array_cpu"
+    # low bar: structure only -- no PASS/FORECLOSE assertion (outcomes recorded, not asserted)
