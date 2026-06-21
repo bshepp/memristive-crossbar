@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Launch one AWS spot instance to run the coupled-column non-ideality ablation (both rules, full
-8-axis sweep + leave-one-out). Ported + adapted from 05-chemical-reaction-network/infra/launch_study.py
+"""Launch one AWS spot instance to run the Stage-5 read-noise-amplification study (readnoise.py).
+Ported + adapted from 05-chemical-reaction-network/infra/launch_study.py
 (house AWS pattern); reuses the siblings' shared resources (bucket/IAM/SG/key) by user authorization.
 
 Usage:
@@ -24,14 +24,15 @@ KEY_NAME = "3body-compute2"
 SECURITY_GROUP = "sg-01db2d9932427a00a"
 IAM_PROFILE = "3body-profile"
 INSTANCE_TYPE = "c6i.8xlarge"             # 32 vCPU compute-optimized; CPU-bound numpy/scipy
-JOB_NAME = "memristive-crossbar-coupled-column-ablation"
+JOB_NAME = "memristive-crossbar-readnoise-amplification"
 BUCKET = "3body-compute-290318"
 PREFIX = "memristive-crossbar"
 
-# Runtime modules the study imports (uploaded flat to s3://BUCKET/PREFIX/code/). This is the full
-# import closure of coupled_ablation.py -- verified by tests/test_infra.py::test_modules_cover_import_closure.
-MODULES = ["coupled_ablation.py", "coupled.py", "ablation.py", "manhattan.py", "ceilings.py",
-           "crossbar.py", "solver.py", "jacobian.py", "memristor.py", "task.py", "periphery.py"]
+# Runtime modules the study imports (uploaded flat to s3://BUCKET/PREFIX/code/). Superset of the full
+# import closure of readnoise.py -- verified by tests/test_infra.py::test_modules_cover_import_closure.
+MODULES = ["readnoise.py", "coupled_ablation.py", "coupled.py", "ablation.py", "manhattan.py",
+           "ceilings.py", "crossbar.py", "solver.py", "jacobian.py", "memristor.py", "task.py",
+           "periphery.py"]
 
 
 def upload_code():

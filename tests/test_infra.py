@@ -31,7 +31,7 @@ def _local_imports(path, root):
 def test_prefix_and_modules_exist():
     mod = _load_launch()
     assert mod.PREFIX == "memristive-crossbar"
-    assert "coupled_ablation.py" in mod.MODULES
+    assert "readnoise.py" in mod.MODULES
     for m in mod.MODULES:
         assert os.path.exists(os.path.join(ROOT, m)), f"missing runtime module {m}"
 
@@ -39,7 +39,7 @@ def test_prefix_and_modules_exist():
 def test_modules_cover_import_closure():
     mod = _load_launch()
     have = {m[:-3] for m in mod.MODULES}                 # strip .py
-    seen, frontier = set(), {"coupled_ablation"}
+    seen, frontier = set(), {"readnoise"}
     while frontier:
         cur = frontier.pop()
         if cur in seen:
@@ -62,10 +62,10 @@ def test_userdata_runs_study_and_self_terminates():
         ud = f.read()
     assert "pip3 install numpy scipy" in ud            # ceilings (via manhattan) needs scipy
     assert "OMP_NUM_THREADS" in ud
-    assert "coupled_ablation.py --nproc" in ud
+    assert "readnoise.py --nproc" in ud
     # Must use `nproc --all`, not bare `nproc`: GNU nproc honors OMP_NUM_THREADS=1 (set above for BLAS),
     # so bare `nproc` returns 1 and the sweep runs serially past the watchdog. Regression guard.
     assert "nproc --all" in ud
-    assert "coupled_ablation_parity3.json" in ud
+    assert "readnoise_parity3.json" in ud
     assert "shutdown -h now" in ud                     # self-terminate
     assert "sleep 3600" in ud                          # watchdog

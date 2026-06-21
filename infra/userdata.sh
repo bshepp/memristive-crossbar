@@ -1,7 +1,7 @@
 #!/bin/bash
 # Ported + adapted from 05-chemical-reaction-network/infra/userdata.sh (house AWS pattern).
 # This study needs scipy (manhattan -> ceilings imports scipy at import time) + numpy; runs
-# coupled_ablation.py across all cores.
+# readnoise.py across all cores.
 set -x
 exec > /var/log/cc-ablation.log 2>&1
 
@@ -18,7 +18,7 @@ PREFIX=memristive-crossbar
 
 # Upload results (if any) AND the log on ANY exit, then terminate -- a partial JSON survives interruption.
 cleanup() {
-  aws s3 cp /opt/ccab/coupled_ablation_parity3.json s3://$BUCKET/$PREFIX/out/coupled_ablation_parity3.json || true
+  aws s3 cp /opt/ccab/readnoise_parity3.json s3://$BUCKET/$PREFIX/out/readnoise_parity3.json || true
   aws s3 cp /var/log/cc-ablation.log s3://$BUCKET/$PREFIX/out/run.log || true
   shutdown -h now
 }
@@ -28,7 +28,8 @@ trap cleanup EXIT
 ( while true; do
     sleep 30
     aws s3 cp /var/log/cc-ablation.log s3://$BUCKET/$PREFIX/out/run.log >/dev/null 2>&1 || true
-    [ -f /opt/ccab/coupled_ablation_parity3.json ] &&       aws s3 cp /opt/ccab/coupled_ablation_parity3.json s3://$BUCKET/$PREFIX/out/coupled_ablation_parity3.json >/dev/null 2>&1 || true
+    [ -f /opt/ccab/readnoise_parity3.json ] && \
+      aws s3 cp /opt/ccab/readnoise_parity3.json s3://$BUCKET/$PREFIX/out/readnoise_parity3.json >/dev/null 2>&1 || true
   done ) &
 
 dnf install -y python3-pip
@@ -39,6 +40,6 @@ aws s3 cp s3://$BUCKET/$PREFIX/code/ . --recursive
 
 # NOTE: `nproc --all` (installed CPUs), NOT bare `nproc`: GNU nproc honors OMP_NUM_THREADS, which we
 # set to 1 above for BLAS, so bare `nproc` would return 1 and run the sweep serially (past the watchdog).
-python3 coupled_ablation.py --nproc $(nproc --all) --out coupled_ablation_parity3.json
-aws s3 cp /opt/ccab/coupled_ablation_parity3.json s3://$BUCKET/$PREFIX/out/coupled_ablation_parity3.json
+python3 readnoise.py --nproc $(nproc --all) --out readnoise_parity3.json
+aws s3 cp /opt/ccab/readnoise_parity3.json s3://$BUCKET/$PREFIX/out/readnoise_parity3.json
 # trap(EXIT) + 30s streamer upload the log/results; instance self-terminates.
