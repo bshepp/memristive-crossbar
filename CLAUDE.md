@@ -97,7 +97,7 @@ dependency order:
   a valid, cheap result** — document it, don't force a PASS.
 - **Findings docs keep `Observed` and `Interpretation` strictly separate** (see
   `docs/superpowers/findings/`). Every learning result states who computed the update.
-- **Status:** Stages 0–4 are complete. **Verdict #1 = PASS** (Manhattan in-situ rule learns parity-3,
+- **Status:** Stages 0–5 are complete. **Verdict #1 = PASS** (Manhattan in-situ rule learns parity-3,
   ~24× above the read-noise floor; `manhattan_parity3.json`). **Verdict #2** (Stage 3, the headline
   calibration result; `ablation.py` → `ablation_parity3.json`,
   `docs/superpowers/findings/2026-06-19-stage3-ablation-findings.md`): the **binding non-ideality is
@@ -127,9 +127,27 @@ dependency order:
   dominant binder for both. So the half→full co-location flip is free **across the whole budget**, not just
   the default device; a coupled-learning chip and a Manhattan chip want the same device improvements. The
   Manhattan column reproduces `ablation_parity3.json` exactly (built-in harness consistency check).
-  **Future work:** the **read-noise-amplification** hypothesis under *noisy training relaxations* (the one
-  place the rules could still diverge — needs departing from the clean-training convention), and the
-  Stage-3.x ν→0 co-design sweep. **Infra note:** GNU `nproc` honors `OMP_NUM_THREADS` — `infra/userdata.sh`
+  **Stage 5 / Verdict #4 — the audit's first DIVERGENCE** (read-noise amplification under *noisy training
+  relaxations*; `readnoise.py` → `readnoise_parity3.json`,
+  `docs/superpowers/findings/2026-06-21-stage5-readnoise-amplification-findings.md`): the **first study to
+  depart from the clean-training convention** — read noise is injected into the *training* relaxations
+  (default-off `train_sigma`; `train_sigma=0` reproduces Verdicts #1–#3 bit-for-bit, the consistency anchor,
+  enforced by tests and confirmed on production numbers). The fully-co-located coupled rule forecloses at
+  **~10× lower** training read noise than the half-co-located Manhattan rule (cliff **0.01 vs 0.10** at
+  default β; coupled is a *hard wall* — passes only at exactly σ=0, collapses to the floor at σ=0.01, while
+  Manhattan degrades gracefully and small training noise even mildly *helps* it). Mechanism: the on-array
+  update is a **difference of two independent physical reads** (catastrophically read-noise-sensitive); the
+  off-array update is the **sign of one full-magnitude gradient** (robust). So **the half→full co-location
+  flip is FREE under clean training (Verdicts #3 / 4.x) but COSTLY under noisy training** — the one place
+  *who computes the update* is decisive. The only edit to a verified module was a backward-compatible
+  `apply_pulse(scale=…)` for the mean-normalized **magnitude-pulse** variant (Effect B: doubles *clean*
+  separation 0.185 vs 0.092, but identical noise cliff — null for robustness). The pre-registered
+  **β-scaling** prediction (Effect A) was **NOT confirmed**: the coupled cliff is flat at the σ-grid floor
+  (0.01) for all β∈[0.02,0.5] — the divergence is robust but the β mechanism is unresolved (needs σ≪0.01).
+  `readnoise.py` **composes** the verified rules (`manhattan.py`/`coupled.py` byte-unchanged). **Future
+  work:** the **finer-σ sweep** (σ≪0.01 — resolve whether the contrastive double-read penalty is β-rescuable
+  below 1% read noise), read-noise-robust contrastive variants (multi-read averaging per relaxation), and
+  the Stage-3.x ν→0 co-design sweep. **Infra note:** GNU `nproc` honors `OMP_NUM_THREADS` — `infra/userdata.sh`
   uses `nproc --all` (a gotcha latent in siblings 03/04/05; candidate for the `00` commons).
 - **Process:** use the superpowers skills (`brainstorming` → `writing-plans` →
   `subagent-driven-development`/TDD → two-stage review), matched to stakes. Commit after a task's tests
