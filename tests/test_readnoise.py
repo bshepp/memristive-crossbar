@@ -1,4 +1,5 @@
 import numpy as np
+import json
 
 from crossbar import build_full_diff, make_read_nonlinearity, make_cocontent
 from memristor import DeviceConfig
@@ -109,6 +110,7 @@ def test_train_coupled_noisy_reproduces_clean_at_zero_sigma():
                                train_sigma=0.0, mode="sign")
     assert np.array_equal(a["g"], b["g"])
     assert a["separation"] == b["separation"]
+    assert a["final_separation"] == b["final_separation"]
 
 
 def test_train_coupled_noisy_runs_with_noise_and_magnitude():
@@ -122,9 +124,6 @@ def test_train_coupled_noisy_runs_with_noise_and_magnitude():
     assert set(r) == {"g", "separation", "final_separation", "curve", "audit"}
     assert r["audit"]["rule"] == "coupled_learning_mag"
     assert len(r["curve"]) == 4
-
-
-import json
 
 
 def test_readnoise_sweep_keys_and_audit():
@@ -142,10 +141,10 @@ def test_readnoise_sweep_keys_and_audit():
 def test_unit_result_deterministic_and_tagged():
     kw = dict(rule="coupled", mode="magnitude", train_sigma=0.05, beta=0.1, H=4, a=0.4, V_drive=1.5,
               n_epochs=3, seeds=[0, 1], target=0.3)
-    a = rn._unit_result(**kw)
-    b = rn._unit_result(**kw)
-    assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
-    assert a["rule"] == "coupled" and a["mode"] == "magnitude" and a["train_sigma"] == 0.05
+    r1 = rn._unit_result(**kw)
+    r2 = rn._unit_result(**kw)
+    assert json.dumps(r1, sort_keys=True) == json.dumps(r2, sort_keys=True)
+    assert r1["rule"] == "coupled" and r1["mode"] == "magnitude" and r1["train_sigma"] == 0.05
 
 
 def test_run_readnoise_structure_and_parallel_determinism():
