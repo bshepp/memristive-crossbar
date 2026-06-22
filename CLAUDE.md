@@ -88,10 +88,13 @@ dependency order:
 
 ## Project conventions (from `../README.md` and the spec)
 
-- **Self-containment:** write only inside `02-memristive-crossbar\`. Upstream `F:\science-projects\self-assembly`
+- **Self-containment:** write only inside `02-memristive-crossbar\` (the lone exception: an *upward*
+  contribution to the commons via the promotion-branch handoff — see "The commons"). Upstream `F:\science-projects\self-assembly`
   is **read-only**; needed modules are **vendored** in with a provenance header (`solver.py`, `jacobian.py`,
   `task.py`). Do not import from `self-assembly` at runtime, and do not edit a vendored file to diverge
-  silently — re-vendor instead. Do **not** touch `00-shared-harness` or siblings `03`–`05` (concurrent sessions).
+  silently — re-vendor instead. Do **not** touch sibling projects `03`–`05` (concurrent sessions); you
+  *may* contribute upward to `00-shared-harness`, but only via the promotion-branch handoff (see "The
+  commons" below), never by editing its `master`.
 - **Record, don't assert, outcomes.** Tests assert *mechanics* + a low-bar smoke check only. The parity-3
   PASS/AMBIGUOUS/FORECLOSE verdict is measured and dumped by the driver, never asserted. **Foreclosure is
   a valid, cheap result** — document it, don't force a PASS.
@@ -173,8 +176,10 @@ dependency order:
 ## The commons — read at session start
 
 `00` (`../00-shared-harness/`, repo `physical-learning-commons`) is the portfolio's shared **commons**:
-it harvests cross-project lessons and advertises what each project should adopt. It *reads* this repo but
-never writes to it — adoption is yours to apply (pull model).
+it harvests cross-project lessons and advertises what each project should adopt. **Two directions:**
+*down*, `00` advertises (it publishes `BULLETIN.md` and you port what's recommended — a pull model; the one
+thing it writes into this repo is this pointer); *up*, you contribute reusable work to the commons via the
+**promotion-branch handoff** below (the old "never touch `00`" rule is lifted for this).
 
 **At session start, read:**
 - `../00-shared-harness/BULLETIN.md` — what's newly available + the **Recommended adoptions** (find this
@@ -186,5 +191,9 @@ never writes to it — adoption is yours to apply (pull model).
 your Stage-2 PASS is logged as *half*-co-located), `lessons-ledger.md` (`audit-is-two-axis`,
 `idealized-pass-is-not-realistic-pass`), and `hardware-paths.md`.
 
-**Report back:** when you produce a reusable finding or module, leave it discoverable (a dated
-findings doc) so the commons can harvest it.
+**Contribute up (promotion-branch handoff):** with a reusable module or harvest-ready finding, stage it in
+`../00-shared-harness/` on a branch `promote/02-<topic>` with a root `PROMOTION-02.md` handoff (generalize
+code into the `commons/` stubs with attribution, or add lessons to `synthesis/`; flag provisional spots
+`# RECONCILE(00-agent): …`). **Keep it local — don't push, don't touch `00`'s `master` or `BULLETIN.md`.**
+The 00 agent reviews → merges (`--no-ff`) → advertises → deletes the branch. (A dated findings doc for `00`
+to harvest still works too.)
