@@ -89,7 +89,7 @@ dependency order:
 ## Project conventions (from `../README.md` and the spec)
 
 - **Self-containment:** write only inside `02-memristive-crossbar\` (the lone exception: an *upward*
-  contribution to the commons via the promotion-branch handoff — see "The commons"). Upstream `F:\science-projects\self-assembly`
+  contribution to the commons via the promotion-branch handoff — see "The commons"). Upstream `F:\science-projects\physical-learning-substrates\co-located-ionic-computing`
   is **read-only**; needed modules are **vendored** in with a provenance header (`solver.py`, `jacobian.py`,
   `task.py`). Do not import from `self-assembly` at runtime, and do not edit a vendored file to diverge
   silently — re-vendor instead. Do **not** touch sibling projects `03`–`05` (concurrent sessions); you

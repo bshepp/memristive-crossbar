@@ -172,7 +172,7 @@ build_full_diff(H) ─┤
 
 First AWS infra in `02`. **Ported from the 05-chemical-reaction-network house pattern** (numpy+scipy +
 live S3 streamer + cleanup trap + watchdog), which itself ports from 03/self-assembly. Shared resources are
-reused **by user authorization** (verified accessible from this account, 290318879194):
+reused **by user authorization** (verified accessible from this account, <account-id>):
 
 | resource | value |
 |---|---|

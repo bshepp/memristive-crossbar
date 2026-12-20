@@ -16,7 +16,7 @@
 - **House pattern:** small focused module; functions return numbers/arrays; `main()` prints a table and dumps JSON; sibling `tests/test_X.py`.
 - **Outcomes recorded, not asserted.** Tests assert mechanics + a low-bar smoke only. No PASS/FORECLOSE verdict is ever asserted.
 - **§2.3 caveat (carry into code comments + findings):** `sigma_read` is **evaluation-only** — it enters `evaluate_separation`, not the relaxations — so on that axis the head-to-head compares learned-config robustness, not training-signal corruption. Do not over-read it.
-- **AWS shared resources (verbatim, reused by authorization; account 290318879194, region us-east-1):** AMI `resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64`, key `3body-compute2`, security group `sg-01db2d9932427a00a`, IAM instance profile `3body-profile`, bucket `3body-compute-290318`, **our prefix `memristive-crossbar`**, instance type `c6i.8xlarge`.
+- **AWS shared resources (verbatim, reused by authorization; account <account-id>, region us-east-1):** AMI `resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64`, key `3body-compute2`, security group `sg-01db2d9932427a00a`, IAM instance profile `3body-profile`, bucket `3body-compute-290318`, **our prefix `memristive-crossbar`**, instance type `c6i.8xlarge`.
 - **Commit trailer on every commit:** `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
 
 ## File Structure
