@@ -86,3 +86,7 @@ python manhattan.py
   [`docs/superpowers/plans/2026-06-18-memristive-crossbar-stages-0-2.md`](docs/superpowers/plans/2026-06-18-memristive-crossbar-stages-0-2.md)
 - **Stage-2 findings** (Observed / Interpretation kept strictly separate):
   [`docs/superpowers/findings/2026-06-18-stage2-manhattan-findings.md`](docs/superpowers/findings/2026-06-18-stage2-manhattan-findings.md)
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE). Copyright 2026 Brian Sheppard.
